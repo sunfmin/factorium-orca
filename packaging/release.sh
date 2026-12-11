@@ -84,7 +84,7 @@ ARCHS=arm64
 # .moon-version holds moon's. build checks the one it installs says what
 # .moon-version holds, and dry checks the moonc here is this one, so the two
 # cannot drift apart unseen.
-MOONC=1.0.0-rc1+3c0520448
+MOONC=1.0.0-rc2+ca74ebe6d
 # The binary's version, written by cmd/main's pre-build. moon runs it again
 # only when the stamp is missing (its input is moon.mod), so build removes a
 # stamp that is not the one this build wants, and a release's build removes
