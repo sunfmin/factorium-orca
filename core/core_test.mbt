@@ -12,7 +12,9 @@ test "answer json round-trip" {
     Doctor(findings=[{ finding: "missing", fix: "install", }]),
     Ok,
     WorktreeCreated(path="/tmp/wt"),
-    Worktrees(worktrees=[{ path: "/tmp/wt", name: "w1", comment: "c1", }]),
+    Worktrees(worktrees=[
+      { identity: "r1::/tmp/wt", path: "/tmp/wt", name: "w1", comment: "c1", },
+    ]),
     TerminalOpened(handle="term-1"),
     TerminalRan(exit_code=Some(0), timed_out=false, output="hi\n"),
     TerminalRan(exit_code=Some(42), timed_out=false, output="err\n"),

@@ -69,10 +69,22 @@ async fn fake_orca(tag : String) -> (String, String, String) {
     $|    echo '{"ok":true,"result":{"worktree":{"path":"\{wt}"}}}'
     $|    ;;
     $|  "worktree list")
-    $|    echo '{"ok":true,"result":{"worktrees":[{"path":"\{wt}","displayName":"web#1","comment":"test"}],"truncated":false,"totalCount":1}}'
+    $|    echo '{"ok":true,"result":{"worktrees":[{"id":"r1::\{wt}","path":"\{wt}","displayName":"web#1","comment":"test"},{"path":"\{dir}/wt-no-id","displayName":"web#2","comment":"fallback"}],"truncated":false,"totalCount":2}}'
     $|    ;;
-    $|  "worktree set"|"worktree rm")
+    $|  "worktree set")
     $|    echo '{"ok":true,"result":{}}'
+    $|    ;;
+    $|  "worktree rm")
+    $|    echo "$*" >> "\{dir}/rm.log"
+    $|    case "$*" in
+    $|      *fail-id*|*missing-path*)
+    $|        echo '{"ok":false,"error":{"code":"selector_not_found","message":"not found"}}'
+    $|        exit 1
+    $|        ;;
+    $|      *)
+    $|        echo '{"ok":true,"result":{}}'
+    $|        ;;
+    $|    esac
     $|    ;;
     $|  "terminal create")
     $|    echo '{"ok":true,"result":{"terminal":{"handle":"term-1"}}}'
@@ -145,7 +157,18 @@ async test "worktree and terminal commands round-trip against fake orca" {
   assert_eq(c2, 0)
   assert_eq(@json.parse(o2), {
     "worktrees": [
-      { "path": ToJson::to_json(wt), "name": "web#1", "comment": "test" },
+      {
+        "identity": ToJson::to_json("r1::\{wt}"),
+        "path": ToJson::to_json(wt),
+        "name": "web#1",
+        "comment": "test",
+      },
+      {
+        "identity": ToJson::to_json("\{dir}/wt-no-id"),
+        "path": ToJson::to_json("\{dir}/wt-no-id"),
+        "name": "web#2",
+        "comment": "fallback",
+      },
     ],
   })
 
@@ -248,6 +271,71 @@ async test "worktree and terminal commands round-trip against fake orca" {
   )
   assert_eq(c14, 0)
   assert_eq(@json.parse(o14), { "ok": true })
+  let rm_log = @fs.read_text("\{dir}/rm.log")
+  assert_eq(rm_log, "worktree rm --worktree path:\{wt} --force --json\n")
+
+  @fs.remove(dir, recursive=true, allow_missing=true)
+}
+
+///|
+async test "worktree list returns identity and worktree remove removes by identity" {
+  let exe = binary()
+  let (dir, script, wt) = fake_orca("identity")
+  let env = { "FACTORIUM_ORCA_BIN": script }
+  let identity = "r1::\{wt}"
+
+  let (c1, o1, _) = run(["worktree", "list"], exe~, extra_env=env)
+  assert_eq(c1, 0)
+  let listed : @core.Answer = @json.from_json(@json.parse(o1))
+  assert_eq(
+    listed,
+    Worktrees(worktrees=[
+      { identity, path: wt, name: "web#1", comment: "test", },
+      {
+        identity: "\{dir}/wt-no-id",
+        path: "\{dir}/wt-no-id",
+        name: "web#2",
+        comment: "fallback",
+      },
+    ]),
+  )
+
+  let (c2, o2, _) = run(
+    ["worktree", "remove", "--path", identity],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c2, 0)
+  assert_eq(@json.parse(o2), { "ok": true })
+
+  let (c3, o3, _) = run(
+    ["worktree", "remove", "--path", "fail-id"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c3, 1)
+  let refused : @core.Answer = @json.from_json(@json.parse(o3))
+  guard refused is Refused(faults~, ..) &&
+    faults.length() == 1 &&
+    faults[0].code == Backend else {
+    fail("expected backend refusal when removing by identity fails: \{o3}")
+  }
+
+  let (c4, o4, _) = run(
+    ["worktree", "remove", "--path", "\{dir}/missing-path"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c4, 0)
+  assert_eq(@json.parse(o4), { "ok": true })
+
+  let rm_log = @fs.read_text("\{dir}/rm.log")
+  assert_eq(
+    rm_log,
+    "worktree rm --worktree \{identity} --force --json\n" +
+    "worktree rm --worktree fail-id --force --json\n" +
+    "worktree rm --worktree path:\{dir}/missing-path --force --json\n",
+  )
 
   @fs.remove(dir, recursive=true, allow_missing=true)
 }

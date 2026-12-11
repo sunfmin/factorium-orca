@@ -224,12 +224,17 @@ async fn handle_worktree_list() -> @core.Answer {
   let out : Array[@core.WorktreeEntry] = []
   for row in rows {
     match json_obj(Some(row)) {
-      Some(w) =>
+      Some(w) => {
+        let path = json_str(w.get("path"))
+        let id = json_str(w.get("id"))
+        let identity = if id != "" { id } else { path }
         out.push({
-          path: json_str(w.get("path")),
+          identity,
+          path,
           name: json_str(w.get("displayName")),
           comment: json_str(w.get("comment")),
         })
+      }
       None => ()
     }
   }
@@ -268,17 +273,21 @@ async fn handle_worktree_set(
 
 ///|
 async fn handle_worktree_remove(path : String) -> @core.Answer {
-  let sel = "path:\{path}"
+  let by_path = path.has_prefix("/")
+  let sel = if by_path { "path:\{path}" } else { path }
   match call_orca(["worktree", "rm", "--worktree", sel, "--force"]) {
     Ok(_) => @core.Answer::Ok
-    Err(f) => {
-      let exists = @fs.exists(path) catch { _ => false }
-      if !exists {
-        @core.Answer::Ok
+    Err(f) =>
+      if by_path {
+        let exists = @fs.exists(path) catch { _ => false }
+        if !exists {
+          @core.Answer::Ok
+        } else {
+          @core.Answer::backend(f.why)
+        }
       } else {
         @core.Answer::backend(f.why)
       }
-    }
   }
 }
 

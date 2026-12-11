@@ -97,6 +97,7 @@ pub impl @json.FromJson for Finding with fn from_json(json, path) {
 ///|
 pub impl ToJson for WorktreeEntry with fn to_json(self) {
   {
+    "identity": ToJson::to_json(self.identity),
     "path": ToJson::to_json(self.path),
     "name": ToJson::to_json(self.name),
     "comment": ToJson::to_json(self.comment),
@@ -106,12 +107,15 @@ pub impl ToJson for WorktreeEntry with fn to_json(self) {
 ///|
 pub impl @json.FromJson for WorktreeEntry with fn from_json(json, path) {
   guard json is Object(object) &&
+    object.get("identity") is Some(String(identity)) &&
     object.get("path") is Some(String(p)) &&
     object.get("name") is Some(String(name)) &&
     object.get("comment") is Some(String(comment)) else {
-    raise path.error("a worktree is `{\"path\", \"name\", \"comment\"}`")
+    raise path.error(
+      "a worktree is `{\"identity\", \"path\", \"name\", \"comment\"}`",
+    )
   }
-  { path: p, name, comment, }
+  { identity, path: p, name, comment, }
 }
 
 ///|

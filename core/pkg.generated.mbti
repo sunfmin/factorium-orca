@@ -111,6 +111,7 @@ pub impl @json.ToJson for TerminalEntry
 
 #derive(Eq, @debug.Debug)
 pub(all) struct WorktreeEntry {
+  identity : String
   path : String
   name : String
   comment : String
