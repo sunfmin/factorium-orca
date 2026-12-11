@@ -1,0 +1,94 @@
+///|
+#derive(Eq, Debug)
+enum TestCommand {
+  Doctor
+  Worktree
+  Help
+}
+
+///|
+impl @help.Command for TestCommand with fn help(self) {
+  match self {
+    Doctor =>
+      @help.CommandHelp::new(
+        "doctor",
+        group="Run by the agent",
+        text="Checks the host.\n\nMore details.",
+      )
+    Worktree =>
+      @help.CommandHelp::new(
+        "worktree",
+        group="Run by the agent",
+        text="Manages worktrees.\n\nMore details.",
+        args=[
+          @help.Arg::positional("verb", help="Action.", values=[
+            ("create", "Creates one."),
+            ("list", "Lists all."),
+          ]),
+        ],
+      )
+    Help =>
+      @help.CommandHelp::new(
+        "help",
+        group="Run by the agent",
+        text="Shows manual topics.",
+      )
+  }
+}
+
+///|
+fn sample_help() -> @help.Help[TestCommand] {
+  @help.Help::new("demo", text="Demo tool.", commands=[Doctor, Worktree, Help]).topic(
+    @help.Topic::new("output", "Output contract.\n\nJSON on stdout."),
+  )
+}
+
+///|
+test "manual, command_help, and topic_help render pages and report unknown names" {
+  let h = sample_help()
+  let full = h.manual()
+  assert_true(full.contains("# `demo`"), msg=full)
+  assert_true(full.contains("## `demo doctor`"), msg=full)
+  assert_true(full.contains("## `demo worktree`"), msg=full)
+  assert_true(full.contains("## `demo help output`"), msg=full)
+
+  let cmd = h.command_help("doctor")
+  assert_true(cmd.contains("# `demo doctor`"), msg=cmd)
+  assert_true(cmd.contains("Checks the host."), msg=cmd)
+  assert_true(!cmd.contains("Manages worktrees."), msg=cmd)
+
+  let bad_cmd = try {
+    ignore(h.command_help("missing"))
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    bad_cmd,
+    Some(["no command `missing`; commands are `doctor`, `worktree`, `help`"]),
+  )
+
+  assert_eq(h.topic_help("all"), full)
+  let topic = h.topic_help("output")
+  assert_true(topic.contains("# `demo help output`"), msg=topic)
+  assert_true(topic.contains("JSON on stdout."), msg=topic)
+
+  let bad_topic = try {
+    ignore(h.topic_help("nope"))
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(bad_topic, Some(["no topic `nope`; topics are `output`"]))
+}
+
+///|
+test "paths filters served commands and expands positional verbs" {
+  let h = sample_help()
+  let paths = h.paths(served=cmd => !(cmd is Help))
+  assert_eq(paths, [
+    (Doctor, "/doctor", "Checks the host."),
+    (Worktree, "/worktree/create", "Manages worktrees."),
+    (Worktree, "/worktree/list", "Manages worktrees."),
+  ])
+}
