@@ -99,7 +99,6 @@ pub(all) enum Request {
   TerminalList
   TerminalClose(handle~ : String)
 }
-pub impl @json.ToJson for Request
 
 #derive(Eq, @debug.Debug)
 pub(all) struct TerminalEntry {
