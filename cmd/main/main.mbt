@@ -31,7 +31,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Creates, lists, updates, clears and removes Orca worktrees.
           #|
-          #|Answers one JSON object per verb: `{"path": "…"}` for `create`, `{"worktrees": [{"path", "name", "comment"}]}` for `list`, and `{"ok": true}` for `set`, `remove` and `clear`.
+          #|Answers one JSON object per verb: `{"path": "…"}` for `create`, `{"worktrees": [{"identity", "path", "name", "comment"}]}` for `list`, and `{"ok": true}` for `set`, `remove` and `clear`.
         ),
         args=[
           @help.Arg::positional("verb", help="The worktree operation to run.", values=[
@@ -40,7 +40,9 @@ impl @help.Command for Command with fn help(self) {
             ),
             ("list", "Lists every worktree held by Orca."),
             ("set", "Updates `--name` and/or `--comment` on `--path`."),
-            ("remove", "Removes the worktree at `--path` and its terminals."),
+            (
+              "remove", "Removes the worktree at `--path` (path or identity) and its terminals.",
+            ),
             ("clear", "Closes every terminal open in `--path`."),
           ]),
           @help.Arg::option(
@@ -70,7 +72,7 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "path",
-            help="Worktree path (for `set`, `remove`, `clear`).",
+            help="Worktree path, or identity for `remove` (for `set`, `remove`, `clear`).",
             value_name="PATH",
           ),
         ],

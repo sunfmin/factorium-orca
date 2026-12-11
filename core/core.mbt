@@ -67,6 +67,7 @@ pub(all) struct Finding {
 /// One worktree as listed by the backend.
 #derive(Eq, Debug)
 pub(all) struct WorktreeEntry {
+  identity : String
   path : String
   name : String
   comment : String
