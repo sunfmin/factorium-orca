@@ -20,6 +20,14 @@
       "end": 584,
       "hash": "39c4a9f800670b98",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (doctor, worktree and terminal commands round-trip, worktree list/remove identity, and terminal run tests)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 196,
+      "end": 463,
+      "hash": "54a94adab4e54e66",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (--version, --help, refusal, doctor, worktree/terminal round-trip, worktree identity, and terminal run tests)"
     }
   ],
   "measured": {
