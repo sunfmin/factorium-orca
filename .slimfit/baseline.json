@@ -12,6 +12,16 @@
   },
   "loosened": [],
   "kept": [],
+  "kept_spans": [
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 15,
+      "end": 584,
+      "hash": "39c4a9f800670b98",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (doctor, worktree and terminal commands round-trip, worktree list/remove identity, and terminal run tests)"
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 587,
