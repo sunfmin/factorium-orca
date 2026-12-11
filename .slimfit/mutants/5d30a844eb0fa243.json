@@ -1,0 +1,22 @@
+{
+  "tree": "08e2ffb7bdd28ba33b538aabb7b0dde754cb037b+e16d34070012a2aa",
+  "picker": "codex:01a264c3-af9f-7b70-8f7b-5df0e859a8d9:default",
+  "author": "agy:9fa42854-0f9b-5c9e-b198-b7dab2714760:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:283:12: replace !exists with true in handle_worktree_remove [m-3ce73558c69dc345]",
+        "why": "The tests cover a failed removal for a missing path, leaving open whether a failed removal for a path that still exists returns a backend refusal.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/service.mbt:282:52: replace false with true in handle_worktree_remove [m-49968076fe53b3d5]",
+        "why": "The missing-path fixture exercises an ordinary negative existence check, so a change to how filesystem exceptions are handled could survive.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 29
+}
