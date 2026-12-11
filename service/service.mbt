@@ -481,6 +481,57 @@ async fn handle_terminal_list() -> @core.Answer {
 }
 
 ///|
+async fn handle_terminal_run(
+  dir : String,
+  command : String,
+  timeout : Int32,
+) -> @core.Answer {
+  let timeout_ms = if timeout > 2147483 { 2147483647 } else { timeout * 1000 }
+  let buf = @buffer.Buffer()
+  let mut waited : Int32? = None
+  @async.with_task_group(group => {
+    let child = @process.spawn(
+      group,
+      "/bin/sh",
+      ["-c", command],
+      cwd=dir,
+      stdin=Empty,
+      stdout=Collect,
+      stderr=DuplicateStdout,
+      cancel_handler=@process.graceful_cancel(timeout=2000),
+      accepted_exit_code=_ => true,
+    )
+    let reader = group.spawn(no_wait=true, allow_failure=true, () => {
+      defer child.stdout.close()
+      while child.stdout.read() is Some(chunk) {
+        buf.write_bytesview(chunk)
+      }
+    })
+    waited = @async.with_timeout_opt(timeout_ms, () => child.wait())
+    let drain_ms = if waited is None {
+      child.cancel()
+      ignore(child.wait() catch { _ => 0 })
+      200
+    } else {
+      2000
+    }
+    ignore(
+      @async.with_timeout_opt(drain_ms, () => reader.wait()) catch {
+        _ => None
+      },
+    )
+    reader.cancel()
+  }) catch {
+    err => return @core.Answer::backend("terminal run: \{err}")
+  }
+  @core.Answer::TerminalRan(
+    exit_code=waited.filter(code => code >= 0),
+    timed_out=waited is None,
+    output=@utf8.decode_lossy(buf.to_bytes()),
+  )
+}
+
+///|
 /// Answers every command: the one function the binary carries a `Request` to.
 pub async fn handle(request : @core.Request) -> @core.Answer {
   match request {
@@ -498,6 +549,8 @@ pub async fn handle(request : @core.Request) -> @core.Answer {
       }
     TerminalOpen(dir~, title~, command~, group=_) =>
       handle_terminal_open(dir, title, command)
+    TerminalRun(dir~, title=_, command~, group=_, timeout~) =>
+      handle_terminal_run(dir, command, timeout)
     TerminalReady(handle~, timeout~) =>
       match settle(handle, (timeout * 1000).to_string()) {
         Ok(_) => @core.Answer::Ok

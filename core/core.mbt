@@ -7,6 +7,10 @@ pub let binary : String = "factorium-orca"
 pub let default_ready_timeout : Int32 = 60
 
 ///|
+/// Default timeout in seconds for `terminal run`.
+pub let default_run_timeout : Int32 = 1800
+
+///|
 /// Default line count for `terminal screen`.
 pub let default_screen_lines : Int32 = 200
 
@@ -38,6 +42,14 @@ pub(all) enum Request {
     title~ : String,
     command~ : String,
     group~ : String?,
+  )
+  /// `factorium-orca terminal run`.
+  TerminalRun(
+    dir~ : String,
+    title~ : String,
+    command~ : String,
+    group~ : String?,
+    timeout~ : Int32,
   )
   /// `factorium-orca terminal ready`.
   TerminalReady(handle~ : String, timeout~ : Int32)
@@ -139,6 +151,8 @@ pub(all) enum Answer {
   Worktrees(worktrees~ : FixedArray[WorktreeEntry])
   /// `terminal open`'s answer: the new terminal handle.
   TerminalOpened(handle~ : String)
+  /// `terminal run`'s answer: exit code (null on timeout or signal), timeout flag, and combined output.
+  TerminalRan(exit_code~ : Int32?, timed_out~ : Bool, output~ : String)
   /// `terminal deliver`'s answer: `"submitted"` or `"queued"`.
   Delivered(delivery~ : String)
   /// `terminal screen`'s answer while running: rendered lines.

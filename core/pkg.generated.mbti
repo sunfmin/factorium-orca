@@ -12,6 +12,8 @@ pub let binary : String
 
 pub let default_ready_timeout : Int32
 
+pub let default_run_timeout : Int32
+
 pub let default_screen_lines : Int32
 
 pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
@@ -30,6 +32,7 @@ pub(all) enum Answer {
   WorktreeCreated(path~ : String)
   Worktrees(worktrees~ : FixedArray[WorktreeEntry])
   TerminalOpened(handle~ : String)
+  TerminalRan(exit_code~ : Int32?, timed_out~ : Bool, output~ : String)
   Delivered(delivery~ : String)
   ScreenRunning(lines~ : FixedArray[String])
   ScreenExited
@@ -87,6 +90,7 @@ pub(all) enum Request {
   WorktreeRemove(path~ : String)
   WorktreeClear(path~ : String)
   TerminalOpen(dir~ : String, title~ : String, command~ : String, group~ : String?)
+  TerminalRun(dir~ : String, title~ : String, command~ : String, group~ : String?, timeout~ : Int32)
   TerminalReady(handle~ : String, timeout~ : Int32)
   TerminalSend(handle~ : String, text~ : String)
   TerminalPress(handle~ : String, key~ : String)

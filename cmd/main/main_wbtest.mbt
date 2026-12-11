@@ -370,6 +370,70 @@ async test "a command there is not is refused: usage, exit 2" {
 }
 
 ///|
+async test "terminal run captures combined output, working directory, and exit code" {
+  let exe = binary()
+  let (c1, o1, e1) = run(
+    [
+      "terminal", "run", "--dir", "/tmp", "--title", "test", "--command", "echo hi",
+    ],
+    exe~,
+  )
+  assert_eq((c1, e1), (0, ""))
+  assert_eq(o1, "{\"exit_code\":0,\"timed_out\":false,\"output\":\"hi\\n\"}\n")
+
+  let dir = "/tmp/factorium-orca-run-\{@async.now()}"
+  @fs.mkdir(dir, recursive=true, allow_existing=true)
+  let (c2, o2, e2) = run(
+    [
+      "terminal", "run", "--dir", dir, "--title", "landing", "--group", "factorium:orca",
+      "--command", "pwd; echo out; echo err >&2; exit 7",
+    ],
+    exe~,
+  )
+  @fs.remove(dir, recursive=true, allow_missing=true)
+  assert_eq((c2, e2), (0, ""))
+  let answer : @core.Answer = @json.from_json(@json.parse(o2))
+  guard answer is TerminalRan(exit_code=Some(7), timed_out=false, output~) else {
+    fail("unexpected answer: \{o2}")
+  }
+  assert_true(output.contains(dir), msg=output)
+  assert_true(output.contains("out\n"), msg=output)
+  assert_true(output.contains("err\n"), msg=output)
+}
+
+///|
+async test "terminal run enforces timeout and validates options" {
+  let exe = binary()
+  let (c1, o1, e1) = run(
+    [
+      "terminal", "run", "--dir", "/tmp", "--title", "slow", "--command", "echo before; sleep 10",
+      "--timeout", "1",
+    ],
+    exe~,
+  )
+  assert_eq((c1, e1), (0, ""))
+  let answer : @core.Answer = @json.from_json(@json.parse(o1))
+  guard answer is TerminalRan(exit_code=None, timed_out=true, output~) else {
+    fail("unexpected timeout answer: \{o1}")
+  }
+  assert_true(output.contains("before\n"), msg=output)
+
+  let (c2, o2, e2) = run(
+    [
+      "terminal", "run", "--dir", "/tmp", "--title", "bad", "--command", "echo hi",
+      "--timeout", "0",
+    ],
+    exe~,
+  )
+  assert_eq((c2, e2), (2, ""))
+  let refused : @core.Answer = @json.from_json(@json.parse(o2))
+  guard refused is Refused(faults~, ..) && faults.length() == 1 else {
+    fail("expected usage refusal: \{o2}")
+  }
+  assert_eq(faults[0].code, Usage)
+}
+
+///|
 test "the manual is whole" {
   @help.check(manual())
 }

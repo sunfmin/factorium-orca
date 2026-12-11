@@ -33,6 +33,15 @@ pub impl ToJson for Request with fn to_json(self) {
         "line": ToJson::to_json(command),
         "group": optional_json(group),
       }
+    TerminalRun(dir~, title~, command~, group~, timeout~) =>
+      {
+        "command": "terminal_run",
+        "dir": ToJson::to_json(dir),
+        "title": ToJson::to_json(title),
+        "line": ToJson::to_json(command),
+        "group": optional_json(group),
+        "timeout": ToJson::to_json(timeout),
+      }
     TerminalReady(handle~, timeout~) =>
       {
         "command": "terminal_ready",
@@ -171,6 +180,12 @@ pub impl ToJson for Answer with fn to_json(self) {
     WorktreeCreated(path~) => { "path": ToJson::to_json(path) }
     Worktrees(worktrees~) => { "worktrees": ToJson::to_json(worktrees) }
     TerminalOpened(handle~) => { "handle": ToJson::to_json(handle) }
+    TerminalRan(exit_code~, timed_out~, output~) =>
+      {
+        "exit_code": optional_json(exit_code),
+        "timed_out": ToJson::to_json(timed_out),
+        "output": ToJson::to_json(output),
+      }
     Delivered(delivery~) => { "delivery": ToJson::to_json(delivery) }
     ScreenRunning(lines~) =>
       { "status": "running", "lines": ToJson::to_json(lines) }
@@ -200,6 +215,14 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     Worktrees(worktrees=@json.from_json(worktrees, path~))
   } else if object.get("handle") is Some(String(handle)) {
     TerminalOpened(handle~)
+  } else if object.get("exit_code") is Some(_) &&
+    object.get("timed_out") is Some(timed_out) &&
+    object.get("output") is Some(String(output)) {
+    TerminalRan(
+      exit_code=optional_from(object.get("exit_code"), path),
+      timed_out=@json.from_json(timed_out, path~),
+      output~,
+    )
   } else if object.get("delivery") is Some(String(delivery)) {
     Delivered(delivery~)
   } else if object.get("status") is Some(String("running")) &&

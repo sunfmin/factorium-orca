@@ -82,13 +82,16 @@ impl @help.Command for Command with fn help(self) {
         "terminal",
         group=by_the_agent,
         text=(
-          #|Opens, inspects, types at, lists and closes Orca terminals.
+          #|Opens, runs, inspects, types at, lists and closes Orca terminals.
           #|
-          #|Answers one JSON object per verb: `{"handle": "…"}` for `open`, `{"delivery": "submitted"|"queued"}` for `deliver`, `{"status": "running", "lines": […]}` or `{"status": "exited"}` for `screen`, `{"terminals": [{"handle", "title"}]}` for `list`, and `{"ok": true}` for `ready`, `send`, `press` and `close`.
+          #|Answers one JSON object per verb: `{"handle": "…"}` for `open`, `{"exit_code": <int|null>, "timed_out": <bool>, "output": "…"}` for `run`, `{"delivery": "submitted"|"queued"}` for `deliver`, `{"status": "running", "lines": […]}` or `{"status": "exited"}` for `screen`, `{"terminals": [{"handle", "title"}]}` for `list`, and `{"ok": true}` for `ready`, `send`, `press` and `close`.
         ),
         args=[
           @help.Arg::positional("verb", help="The terminal operation to run.", values=[
             ("open", "Opens a terminal in `--dir` running `--command`."),
+            (
+              "run", "Runs `--command` via `/bin/sh -c` in `--dir` with combined output capture and `--timeout`.",
+            ),
             ("ready", "Waits for `--handle` to settle at its prompt."),
             ("send", "Types `--text` and Enter into `--handle`."),
             (
@@ -103,17 +106,17 @@ impl @help.Command for Command with fn help(self) {
           ]),
           @help.Arg::option(
             "dir",
-            help="Working directory (for `open`).",
+            help="Working directory (for `open` or `run`).",
             value_name="PATH",
           ),
           @help.Arg::option(
             "title",
-            help="Terminal title (for `open`).",
+            help="Terminal title (for `open` or `run`).",
             value_name="TITLE",
           ),
           @help.Arg::option(
             "command",
-            help="Command line to run (for `open`).",
+            help="Command line to run (for `open` or `run`).",
             value_name="LINE",
           ),
           @help.Arg::option(
@@ -128,7 +131,7 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "timeout",
-            help="Wait timeout in seconds (for `ready`, default 60).",
+            help="Timeout in seconds (for `ready`, default 60; for `run`, default 1800).",
             value_name="SECS",
           ),
           @help.Arg::option(
@@ -297,27 +300,42 @@ fn parse_worktree(args : @argparse.Matches) -> Result[@core.Request, String] {
 fn parse_terminal(args : @argparse.Matches) -> Result[@core.Request, String] {
   let verb = value(args, "verb")
   match verb {
-    "open" => {
-      let dir = match required(args, "dir", "terminal open") {
+    "open" | "run" => {
+      let label = "terminal \{verb}"
+      let dir = match required(args, "dir", label) {
         Ok(v) => v
         Err(e) => return Err(e)
       }
-      let title = match required(args, "title", "terminal open") {
+      let title = match required(args, "title", label) {
         Ok(v) => v
         Err(e) => return Err(e)
       }
-      let command = match required(args, "command", "terminal open") {
+      let command = match required(args, "command", label) {
         Ok(v) => v
         Err(e) => return Err(e)
       }
-      Ok(
-        @core.Request::TerminalOpen(
-          dir~,
-          title~,
-          command~,
-          group=optional_value(args, "group"),
-        ),
-      )
+      let group = optional_value(args, "group")
+      if verb == "open" {
+        Ok(@core.Request::TerminalOpen(dir~, title~, command~, group~))
+      } else {
+        match
+          @core.parse_positive(
+            value(args, "timeout"),
+            @core.default_run_timeout,
+          ) {
+          Some(timeout) =>
+            Ok(
+              @core.Request::TerminalRun(
+                dir~,
+                title~,
+                command~,
+                group~,
+                timeout~,
+              ),
+            )
+          None => Err("`--timeout` must be a positive integer")
+        }
+      }
     }
     "ready" => {
       let handle = match required(args, "handle", "terminal ready") {
