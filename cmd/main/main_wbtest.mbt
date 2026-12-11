@@ -77,7 +77,7 @@ async fn fake_orca(tag : String) -> (String, String, String) {
     $|  "worktree rm")
     $|    echo "$*" >> "\{dir}/rm.log"
     $|    case "$*" in
-    $|      *fail-id*|*missing-path*)
+    $|      *fail-id*|*missing-path*|*fail-existing*)
     $|        echo '{"ok":false,"error":{"code":"selector_not_found","message":"not found"}}'
     $|        exit 1
     $|        ;;
@@ -329,12 +329,38 @@ async test "worktree list returns identity and worktree remove removes by identi
   assert_eq(c4, 0)
   assert_eq(@json.parse(o4), { "ok": true })
 
+  let existing_fail = "\{dir}/fail-existing"
+  @fs.mkdir(existing_fail, recursive=true, allow_existing=true)
+  let (c5, o5, _) = run(
+    ["worktree", "remove", "--path", existing_fail],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c5, 1)
+  let refused_existing : @core.Answer = @json.from_json(@json.parse(o5))
+  guard refused_existing is Refused(faults~, ..) &&
+    faults.length() == 1 &&
+    faults[0].code == Backend else {
+    fail("expected backend refusal when existing path fails to remove: \{o5}")
+  }
+
+  let unstatable_path = "\{script}/missing-path"
+  let (c6, o6, _) = run(
+    ["worktree", "remove", "--path", unstatable_path],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c6, 0)
+  assert_eq(@json.parse(o6), { "ok": true })
+
   let rm_log = @fs.read_text("\{dir}/rm.log")
   assert_eq(
     rm_log,
     "worktree rm --worktree \{identity} --force --json\n" +
     "worktree rm --worktree fail-id --force --json\n" +
-    "worktree rm --worktree path:\{dir}/missing-path --force --json\n",
+    "worktree rm --worktree path:\{dir}/missing-path --force --json\n" +
+    "worktree rm --worktree path:\{existing_fail} --force --json\n" +
+    "worktree rm --worktree path:\{unstatable_path} --force --json\n",
   )
 
   @fs.remove(dir, recursive=true, allow_missing=true)

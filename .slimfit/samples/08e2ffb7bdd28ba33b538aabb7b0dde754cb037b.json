@@ -1,0 +1,29 @@
+{
+  "tip": "08e2ffb7bdd28ba33b538aabb7b0dde754cb037b",
+  "from": "3d3979e3a2d7bf6a669b7211e5fad2ee49f251dd",
+  "pool": 9,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:277:16: replace by_path with true in handle_worktree_remove [m-fee0ce3d37f35ea0]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:277:16: replace by_path with false in handle_worktree_remove [m-5fa1e0d8989d6285]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:283:12: replace !exists with false in handle_worktree_remove [m-0b414bebd8df3182]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:230:27: replace id != \"\" with true in handle_worktree_list [m-5b64a5f858f33a16]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:230:30: replace != with == in handle_worktree_list [m-5cbe6267c143cd66]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
