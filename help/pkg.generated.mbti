@@ -1,0 +1,69 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "factorium-orca/help"
+
+import {
+  "moonbitlang/core/argparse",
+}
+
+// Values
+pub fn[C] check(Help[C]) -> Unit raise Faults
+
+pub fn[T : Table] table_markdown(Array[T]) -> String
+
+// Errors
+pub(all) suberror Faults {
+  Faults(Array[String])
+}
+pub impl Show for Faults
+
+// Types and methods
+pub struct Arg {
+  // private fields
+}
+pub fn Arg::flag(String, help~ : String, short? : Char) -> Self
+pub fn Arg::option(String, help~ : String, value_name? : String, default? : String, env? : String, values? : Array[(String, String)], short? : Char, repeatable? : Bool) -> Self
+pub fn Arg::positional(String, help~ : String, required? : Bool, values? : Array[(String, String)]) -> Self
+
+pub struct CommandHelp {
+  // private fields
+}
+pub fn CommandHelp::new(String, group~ : String, text~ : String, args? : Array[Arg], stream? : Bool) -> Self
+pub fn CommandHelp::stream(Self) -> Bool
+
+pub struct Help[C] {
+  // private fields
+}
+pub fn[C] Help::command_help(Self[C], String) -> String raise Faults
+pub fn[C, V : Show] Help::constant(Self[C], String, V) -> Self[C]
+pub fn[C] Help::index(Self[C]) -> String raise Faults
+pub fn[C] Help::manual(Self[C]) -> String raise Faults
+pub fn[C : Command] Help::new(String, text~ : String, args? : Array[Arg], commands~ : Array[C]) -> Self[C]
+pub fn[C] Help::parse(Self[C], Array[String], env? : Map[String, String]) -> Parsed[C]
+pub fn[C] Help::paths(Self[C], served~ : (C) -> Bool) -> Array[(C, String, String)]
+pub fn[C] Help::reference(Self[C], Topic) -> String
+pub fn[C, T : Table] Help::table(Self[C], String, Array[T]) -> Self[C]
+pub fn[C] Help::topic(Self[C], Topic) -> Self[C]
+pub fn[C] Help::topic_help(Self[C], String) -> String raise Faults
+
+pub enum Parsed[C] {
+  Answer(String)
+  Run(C, @argparse.Matches)
+  Refused(String)
+}
+
+pub struct Topic {
+  // private fields
+}
+pub fn Topic::new(String, String) -> Self
+
+// Type aliases
+
+// Traits
+pub(open) trait Command {
+  fn help(Self) -> CommandHelp
+}
+
+pub(open) trait Table {
+  fn code(Self) -> String
+  fn help(Self) -> String
+}

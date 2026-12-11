@@ -1,0 +1,287 @@
+///|
+/// The binary built for native: the path of its executable.
+async fn binary() -> String {
+  let built = @process.run(
+    "moon",
+    ["build", "--target", "native", "cmd/main"],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  let path = built
+    .stdout_text()
+    .split("\n")
+    .filter_map(line => {
+      let line = line.trim()
+      if line.has_suffix("main.exe") {
+        line.split(" ").to_array().last().map(path => path.to_owned())
+      } else {
+        None
+      }
+    })
+  guard path.next() is Some(path) else {
+    fail("`moon build` named no main.exe: \{built.stdout_text()}")
+  }
+  path
+}
+
+///|
+/// What the real binary answers `args`: its exit code, stdout and stderr.
+async fn run(
+  args : Array[String],
+  exe? : String,
+  extra_env~ : Map[String, String] = {},
+) -> (Int32, String, String) {
+  let exe = match exe {
+    Some(exe) => exe
+    None => binary()
+  }
+  let ran = @process.run(
+    exe,
+    args,
+    extra_env~,
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  (ran.exit_code, ran.stdout_text(), ran.stderr_text())
+}
+
+///|
+/// Writes an executable fake `orca` script in a temp directory and returns
+/// (dir, script_path, wt_dir).
+async fn fake_orca(tag : String) -> (String, String, String) {
+  let dir = "/tmp/factorium-orca-test-\{tag}-\{@async.now()}"
+  let wt = "\{dir}/wt-1"
+  @fs.mkdir(wt, recursive=true, allow_existing=true)
+  let script = "\{dir}/fake-orca.sh"
+  let body =
+    $|#!/bin/sh
+    $|case "$1 $2" in
+    $|  "--version "*)
+    $|    echo "orca 1.0.0-fake"
+    $|    exit 0
+    $|    ;;
+    $|  "repo show")
+    $|    echo '{"ok":true,"result":{"repo":{"id":"r1"}}}'
+    $|    ;;
+    $|  "worktree create")
+    $|    echo '{"ok":true,"result":{"worktree":{"path":"\{wt}"}}}'
+    $|    ;;
+    $|  "worktree list")
+    $|    echo '{"ok":true,"result":{"worktrees":[{"path":"\{wt}","displayName":"web#1","comment":"test"}],"truncated":false,"totalCount":1}}'
+    $|    ;;
+    $|  "worktree set"|"worktree rm")
+    $|    echo '{"ok":true,"result":{}}'
+    $|    ;;
+    $|  "terminal create")
+    $|    echo '{"ok":true,"result":{"terminal":{"handle":"term-1"}}}'
+    $|    ;;
+    $|  "terminal wait")
+    $|    echo '{"ok":true,"result":{}}'
+    $|    ;;
+    $|  "terminal send")
+    $|    echo '{"ok":true,"result":{"send":{"prompt":{"stages":["turn_started"]}}}}'
+    $|    ;;
+    $|  "terminal read")
+    $|    case "$*" in
+    $|      *stale*)
+    $|        echo '{"ok":false,"error":{"code":"terminal_handle_stale","message":"stale"}}'
+    $|        exit 1
+    $|        ;;
+    $|      *exited*)
+    $|        echo '{"ok":true,"result":{"terminal":{"status":"exited","tail":[]}}}'
+    $|        ;;
+    $|      *)
+    $|        echo '{"ok":true,"result":{"terminal":{"status":"running","tail":["line1","line2"]}}}'
+    $|        ;;
+    $|    esac
+    $|    ;;
+    $|  "terminal list")
+    $|    echo '{"ok":true,"result":{"terminals":[{"handle":"term-1","title":"web#1"}]}}'
+    $|    ;;
+    $|  "terminal close")
+    $|    echo '{"ok":true,"result":{}}'
+    $|    ;;
+    $|  *)
+    $|    echo '{"ok":false,"error":{"code":"unknown","message":"unexpected"}}'
+    $|    exit 1
+    $|    ;;
+    $|esac
+    $|
+  @fs.write_text(script, body, create_mode=CreateOrTruncate, permission=0o755)
+  (dir, script, wt)
+}
+
+///|
+async test "doctor answers empty findings when orca runs, exit 0" {
+  let (dir, script, _) = fake_orca("doctor")
+  let (code, out, err) = run(["doctor"], extra_env={
+    "FACTORIUM_ORCA_BIN": script,
+  })
+  @fs.remove(dir, recursive=true, allow_missing=true)
+  assert_eq((code, err), (0, ""))
+  assert_eq(@json.parse(out), { "findings": [] })
+}
+
+///|
+async test "worktree and terminal commands round-trip against fake orca" {
+  let exe = binary()
+  let (dir, script, wt) = fake_orca("full")
+  let env = { "FACTORIUM_ORCA_BIN": script }
+
+  let (c1, o1, _) = run(
+    [
+      "worktree", "create", "--repo", dir, "--name", "web#1", "--branch", "b1", "--rev",
+      "HEAD", "--comment", "test",
+    ],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c1, 0)
+  assert_eq(@json.parse(o1), { "path": ToJson::to_json(wt) })
+
+  let (c2, o2, _) = run(["worktree", "list"], exe~, extra_env=env)
+  assert_eq(c2, 0)
+  assert_eq(@json.parse(o2), {
+    "worktrees": [
+      { "path": ToJson::to_json(wt), "name": "web#1", "comment": "test" },
+    ],
+  })
+
+  let (c3, o3, _) = run(
+    ["worktree", "set", "--path", wt, "--name", "web#2", "--comment", "upd"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c3, 0)
+  assert_eq(@json.parse(o3), { "ok": true })
+
+  let (c4, o4, _) = run(
+    ["worktree", "clear", "--path", wt],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c4, 0)
+  assert_eq(@json.parse(o4), { "ok": true })
+
+  let (c5, o5, _) = run(
+    [
+      "terminal", "open", "--dir", wt, "--title", "web#1", "--command", "claude",
+      "--group", "factorium:web",
+    ],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c5, 0)
+  assert_eq(@json.parse(o5), { "handle": "term-1" })
+
+  let (c6, o6, _) = run(
+    ["terminal", "ready", "--handle", "term-1"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c6, 0)
+  assert_eq(@json.parse(o6), { "ok": true })
+
+  let (c7, o7, _) = run(
+    ["terminal", "send", "--handle", "term-1", "--text", "hi"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c7, 0)
+  assert_eq(@json.parse(o7), { "ok": true })
+
+  let (c8, o8, _) = run(
+    ["terminal", "press", "--handle", "term-1", "--key", "\u{03}"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c8, 0)
+  assert_eq(@json.parse(o8), { "ok": true })
+
+  let (c9, o9, _) = run(
+    ["terminal", "deliver", "--handle", "term-1", "--text", "go"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c9, 0)
+  assert_eq(@json.parse(o9), { "delivery": "submitted" })
+
+  let (c10, o10, _) = run(
+    ["terminal", "screen", "--handle", "term-1"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c10, 0)
+  assert_eq(@json.parse(o10), {
+    "status": "running",
+    "lines": ["line1", "line2"],
+  })
+
+  let (c11, o11, _) = run(
+    ["terminal", "screen", "--handle", "stale-1"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c11, 0)
+  assert_eq(@json.parse(o11), { "status": "exited" })
+
+  let (c12, o12, _) = run(["terminal", "list"], exe~, extra_env=env)
+  assert_eq(c12, 0)
+  assert_eq(@json.parse(o12), {
+    "terminals": [{ "handle": "term-1", "title": "web#1" }],
+  })
+
+  let (c13, o13, _) = run(
+    ["terminal", "close", "--handle", "term-1"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c13, 0)
+  assert_eq(@json.parse(o13), { "ok": true })
+
+  let (c14, o14, _) = run(
+    ["worktree", "remove", "--path", wt],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq(c14, 0)
+  assert_eq(@json.parse(o14), { "ok": true })
+
+  @fs.remove(dir, recursive=true, allow_missing=true)
+}
+
+///|
+async test "--version names the binary and its stamped version" {
+  let (code, out, err) = run(["--version"])
+  assert_eq((code, err), (0, ""))
+  assert_true(out.has_prefix("\{@core.binary} 0.1.0"), msg=out)
+}
+
+///|
+async test "--help answers the manual's index" {
+  let (code, out, err) = run(["--help"])
+  assert_eq((code, err), (0, ""))
+  assert_eq(out, manual().index())
+}
+
+///|
+async test "a command there is not is refused: usage, exit 2" {
+  let (code, out, err) = run(["nosuch"])
+  assert_eq((code, err), (2, ""))
+  let answer : @core.Answer = @json.from_json(@json.parse(out))
+  guard answer is Refused(faults~, ..) && faults.length() == 1 else {
+    fail("not one fault: \{out}")
+  }
+  assert_eq(faults[0].code, Usage)
+  assert_eq(
+    faults[0].fix,
+    "run `\{@core.binary} --help`, then the command with what it takes",
+  )
+}
+
+///|
+test "the manual is whole" {
+  @help.check(manual())
+}

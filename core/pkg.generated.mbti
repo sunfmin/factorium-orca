@@ -1,0 +1,119 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "factorium-orca/core"
+
+import {
+  "factorium-orca/help",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub let binary : String
+
+pub let default_ready_timeout : Int32
+
+pub let default_screen_lines : Int32
+
+pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
+
+pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
+
+pub fn parse_positive(String, Int32) -> Int32?
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Answer {
+  Doctor(findings~ : FixedArray[Finding])
+  Ok
+  WorktreeCreated(path~ : String)
+  Worktrees(worktrees~ : FixedArray[WorktreeEntry])
+  TerminalOpened(handle~ : String)
+  Delivered(delivery~ : String)
+  ScreenRunning(lines~ : FixedArray[String])
+  ScreenExited
+  Terminals(terminals~ : FixedArray[TerminalEntry])
+  Refused(error~ : String, faults~ : FixedArray[Fault])
+}
+pub fn Answer::backend(String) -> Self
+pub fn Answer::exit_code(Self) -> ExitCode
+pub fn Answer::refuse(Refusal, String, String) -> Self
+pub fn Answer::usage(String) -> Self
+pub impl @json.FromJson for Answer
+pub impl @json.ToJson for Answer
+
+#derive(Eq, @debug.Debug)
+pub struct ExitCode {
+  code : Int32
+}
+pub fn ExitCode::get(Self) -> Int32
+pub fn ExitCode::new(Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Fault {
+  code : Refusal
+  message : String
+  fix : String
+}
+pub impl @json.FromJson for Fault
+pub impl @json.ToJson for Fault
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Finding {
+  finding : String
+  fix : String
+}
+pub impl @json.FromJson for Finding
+pub impl @json.ToJson for Finding
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Refusal {
+  Usage
+  Backend
+}
+pub fn Refusal::all() -> Array[Self]
+pub fn Refusal::exit_code(Self) -> ExitCode
+pub impl @help.Table for Refusal
+pub impl @json.FromJson for Refusal
+pub impl @json.ToJson for Refusal
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Request {
+  Doctor
+  WorktreeCreate(repo~ : String, name~ : String, branch~ : String, rev~ : String, comment~ : String)
+  WorktreeList
+  WorktreeSet(path~ : String, name~ : String?, comment~ : String?)
+  WorktreeRemove(path~ : String)
+  WorktreeClear(path~ : String)
+  TerminalOpen(dir~ : String, title~ : String, command~ : String, group~ : String?)
+  TerminalReady(handle~ : String, timeout~ : Int32)
+  TerminalSend(handle~ : String, text~ : String)
+  TerminalPress(handle~ : String, key~ : String)
+  TerminalDeliver(handle~ : String, text~ : String, interrupt~ : String?)
+  TerminalScreen(handle~ : String, lines~ : Int32)
+  TerminalList
+  TerminalClose(handle~ : String)
+}
+pub impl @json.ToJson for Request
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TerminalEntry {
+  handle : String
+  title : String
+}
+pub impl @json.FromJson for TerminalEntry
+pub impl @json.ToJson for TerminalEntry
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WorktreeEntry {
+  path : String
+  name : String
+  comment : String
+}
+pub impl @json.FromJson for WorktreeEntry
+pub impl @json.ToJson for WorktreeEntry
+
+// Type aliases
+
+// Traits
