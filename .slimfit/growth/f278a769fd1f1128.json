@@ -1,0 +1,10 @@
+{
+  "tree": "e2db9db13d978b4ff10d15b183b904c184f60a12+83ba6c2481a95e1b",
+  "lines": 101,
+  "serves": "factorium-orca#4",
+  "considered": "Reused parse_terminal dir/title/command/group parsing between open and run and optional_json/optional_from/parse_positive in core; weighed @process.run vs @process.spawn for timeout output capture.",
+  "reviewer": "codex:01a264b3-5305-71f2-b5dd-1971773b8990:default",
+  "author": "agy:162c16a3-4399-5b6a-9bc1-5e1306d6ac30:default",
+  "cut": "In service/service.mbt, keep the optional result of child.wait() and return it from the task group after draining stdout. Use None to trigger cancellation and the 200 ms drain, then derive timed_out from the original result and filter negative exit codes when building TerminalRan. This removes both mutable status variables and their assignments.",
+  "answer": "Applied: replaced exit_code and timed_out locals with a single waited : Int32? (with_task_group returns Unit in MoonBit), deriving exit_code=waited.filter(code => code >= 0) and timed_out=waited is None."
+}
