@@ -180,3 +180,32 @@ test "check reports missing code help, reserved or duplicate topic names, and mi
     ]),
   )
 }
+
+///|
+test "manual rejects level-1 headings and headings nested past h6 outside fences" {
+  let valid = @help.Help::new("demo", text="Demo tool.", commands=[Doctor]).topic(
+    @help.Topic::new(
+      "guide", "Guide overview.\n\n## Details\n\n```sh\n# fenced comment\n```",
+    ),
+  )
+  let manual = valid.manual()
+  assert_true(manual.contains("#### Details\n"), msg=manual)
+  assert_true(manual.contains("# fenced comment\n"), msg=manual)
+
+  let invalid = @help.Help::new("demo", text="Demo tool.", commands=[Doctor]).topic(
+    @help.Topic::new("bad", "Bad headings.\n\n# Top\n\n##### Too deep"),
+  )
+  let faults = try {
+    ignore(invalid.manual())
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "topic `bad`: a `#` heading; the manual writes the title, start sections at `##`",
+      "topic `bad`: the heading `##### Too deep` would sit past `######` in the manual",
+    ]),
+  )
+}
