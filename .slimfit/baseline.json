@@ -2,12 +2,12 @@
   "suites": {
     "moonbit": {
       "prod_lines": 2126,
-      "test_lines": 554,
-      "tests": 15,
+      "test_lines": 685,
+      "tests": 19,
       "failures": 0,
-      "test_seconds": 0.799,
-      "covered_lines": 318,
-      "uncovered_lines": 503
+      "test_seconds": 0.767,
+      "covered_lines": 358,
+      "uncovered_lines": 463
     }
   },
   "loosened": [],
@@ -36,12 +36,20 @@
       "end": 159,
       "hash": "8bcae477be0c0b71",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (--help, refusal, doctor, worktree/terminal round-trip, worktree identity, and terminal run tests)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "output/output.mbt",
+      "start": 11,
+      "end": 36,
+      "hash": "afe3336214b3eeaf",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt (doctor, --version, --help, refusal, worktree/terminal round-trip, worktree identity, and terminal run tests)"
     }
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 503,
-      "test_seconds": 0.865
+      "uncovered_lines": 463,
+      "test_seconds": 0.808
     }
   }
 }

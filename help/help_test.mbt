@@ -92,3 +92,151 @@ test "paths filters served commands and expands positional verbs" {
     (Worktree, "/worktree/list", "Manages worktrees."),
   ])
 }
+
+///|
+test "index extracts topic first sentences and validates help links" {
+  let h = @help.Help::new(
+      "demo",
+      text="Demo tool; see [output](help:output) and [ignored](help:has space).",
+      commands=[Doctor],
+    )
+    .topic(
+      @help.Topic::new(
+        "output", "Reads `a.b` first. Second sentence stays off the index.",
+      ),
+    )
+    .topic(@help.Topic::new("question", "Need help?"))
+    .topic(@help.Topic::new("list-open", "- starts with a list."))
+    .topic(@help.Topic::new("plain", "No ending punctuation"))
+  let idx = h.index()
+  assert_true(
+    idx.contains("- `demo help output`: Reads `a.b` first.\n"),
+    msg=idx,
+  )
+  assert_true(!idx.contains("Second sentence stays off the index."), msg=idx)
+  assert_true(idx.contains("- `demo help question`: Need help?\n"), msg=idx)
+  assert_true(idx.contains("- `demo help list-open`\n"), msg=idx)
+  assert_true(idx.contains("- `demo help plain`\n"), msg=idx)
+
+  let broken = @help.Help::new("demo", text="See [missing](help:nope).", commands=[
+    Doctor,
+  ]).topic(@help.Topic::new("output", "Output contract."))
+  let faults = try {
+    ignore(broken.index())
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some(["`demo`: the link `help:nope` names no topic; topics are `output`"]),
+  )
+}
+
+///|
+enum TestCode {
+  OkCode
+  BlankCode
+}
+
+///|
+impl @help.Table for TestCode with fn code(self) {
+  match self {
+    OkCode => "ok_code"
+    BlankCode => "blank_code"
+  }
+}
+
+///|
+impl @help.Table for TestCode with fn help(self) {
+  match self {
+    OkCode => "Described code."
+    BlankCode => "   "
+  }
+}
+
+///|
+test "check reports missing code help, reserved or duplicate topic names, and missing opening sentences" {
+  let valid = sample_help().table("codes", [OkCode])
+  @help.check(valid)
+
+  let invalid = @help.Help::new("demo", text="Demo tool.", commands=[Doctor])
+    .table("codes", [OkCode, BlankCode])
+    .topic(@help.Topic::new("all", "Reserved name."))
+    .topic(@help.Topic::new("dup", "First copy."))
+    .topic(@help.Topic::new("dup", "Second copy."))
+    .topic(@help.Topic::new("bad", "- not a sentence"))
+  let faults = try {
+    @help.check(invalid)
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "the code `blank_code` has no help", "a topic is named `all`, which `demo help all` answers with the whole manual",
+      "two topics are named `dup`", "topic `bad` does not open with a sentence",
+    ]),
+  )
+}
+
+///|
+test "manual rejects level-1 headings and headings nested past h6 outside fences" {
+  let valid = @help.Help::new("demo", text="Demo tool.", commands=[Doctor]).topic(
+    @help.Topic::new(
+      "guide", "Guide overview.\n\n## Details\n\n```sh\n# fenced comment\n```",
+    ),
+  )
+  let manual = valid.manual()
+  assert_true(manual.contains("#### Details\n"), msg=manual)
+  assert_true(manual.contains("# fenced comment\n"), msg=manual)
+
+  let invalid = @help.Help::new("demo", text="Demo tool.", commands=[Doctor]).topic(
+    @help.Topic::new("bad", "Bad headings.\n\n# Top\n\n##### Too deep"),
+  )
+  let faults = try {
+    ignore(invalid.manual())
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "topic `bad`: a `#` heading; the manual writes the title, start sections at `##`",
+      "topic `bad`: the heading `##### Too deep` would sit past `######` in the manual",
+    ]),
+  )
+}
+
+///|
+test "command_help renders repeatable, default, and env metadata for options" {
+  let h = @help.Help::new(
+    "demo",
+    text="Demo tool.",
+    args=[
+      @help.Arg::option(
+        "tag",
+        help="Tag to attach.",
+        value_name="TAG",
+        default="latest",
+        env="DEMO_TAG",
+        repeatable=true,
+      ),
+      @help.Arg::option("plain", help="Plain option."),
+    ],
+    commands=[Doctor],
+  )
+  let page = h.command_help("doctor")
+  assert_true(
+    page.contains(
+      "- `--tag <TAG>`: Tag to attach.\n" +
+      "  - Repeatable: give it once per value\n" +
+      "  - Default: `latest`\n" +
+      "  - Environment: `DEMO_TAG`\n" +
+      "- `--plain <plain>`: Plain option.\n",
+    ),
+    msg=page,
+  )
+}
