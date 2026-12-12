@@ -92,3 +92,43 @@ test "paths filters served commands and expands positional verbs" {
     (Worktree, "/worktree/list", "Manages worktrees."),
   ])
 }
+
+///|
+test "index extracts topic first sentences and validates help links" {
+  let h = @help.Help::new(
+      "demo",
+      text="Demo tool; see [output](help:output) and [ignored](help:has space).",
+      commands=[Doctor],
+    )
+    .topic(
+      @help.Topic::new(
+        "output", "Reads `a.b` first. Second sentence stays off the index.",
+      ),
+    )
+    .topic(@help.Topic::new("question", "Need help?"))
+    .topic(@help.Topic::new("list-open", "- starts with a list."))
+    .topic(@help.Topic::new("plain", "No ending punctuation"))
+  let idx = h.index()
+  assert_true(
+    idx.contains("- `demo help output`: Reads `a.b` first.\n"),
+    msg=idx,
+  )
+  assert_true(!idx.contains("Second sentence stays off the index."), msg=idx)
+  assert_true(idx.contains("- `demo help question`: Need help?\n"), msg=idx)
+  assert_true(idx.contains("- `demo help list-open`\n"), msg=idx)
+  assert_true(idx.contains("- `demo help plain`\n"), msg=idx)
+
+  let broken = @help.Help::new("demo", text="See [missing](help:nope).", commands=[
+    Doctor,
+  ]).topic(@help.Topic::new("output", "Output contract."))
+  let faults = try {
+    ignore(broken.index())
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some(["`demo`: the link `help:nope` names no topic; topics are `output`"]),
+  )
+}
