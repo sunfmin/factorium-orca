@@ -209,3 +209,34 @@ test "manual rejects level-1 headings and headings nested past h6 outside fences
     ]),
   )
 }
+
+///|
+test "command_help renders repeatable, default, and env metadata for options" {
+  let h = @help.Help::new(
+    "demo",
+    text="Demo tool.",
+    args=[
+      @help.Arg::option(
+        "tag",
+        help="Tag to attach.",
+        value_name="TAG",
+        default="latest",
+        env="DEMO_TAG",
+        repeatable=true,
+      ),
+      @help.Arg::option("plain", help="Plain option."),
+    ],
+    commands=[Doctor],
+  )
+  let page = h.command_help("doctor")
+  assert_true(
+    page.contains(
+      "- `--tag <TAG>`: Tag to attach.\n" +
+      "  - Repeatable: give it once per value\n" +
+      "  - Default: `latest`\n" +
+      "  - Environment: `DEMO_TAG`\n" +
+      "- `--plain <plain>`: Plain option.\n",
+    ),
+    msg=page,
+  )
+}
