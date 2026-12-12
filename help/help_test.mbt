@@ -132,3 +132,51 @@ test "index extracts topic first sentences and validates help links" {
     Some(["`demo`: the link `help:nope` names no topic; topics are `output`"]),
   )
 }
+
+///|
+enum TestCode {
+  OkCode
+  BlankCode
+}
+
+///|
+impl @help.Table for TestCode with fn code(self) {
+  match self {
+    OkCode => "ok_code"
+    BlankCode => "blank_code"
+  }
+}
+
+///|
+impl @help.Table for TestCode with fn help(self) {
+  match self {
+    OkCode => "Described code."
+    BlankCode => "   "
+  }
+}
+
+///|
+test "check reports missing code help, reserved or duplicate topic names, and missing opening sentences" {
+  let valid = sample_help().table("codes", [OkCode])
+  @help.check(valid)
+
+  let invalid = @help.Help::new("demo", text="Demo tool.", commands=[Doctor])
+    .table("codes", [OkCode, BlankCode])
+    .topic(@help.Topic::new("all", "Reserved name."))
+    .topic(@help.Topic::new("dup", "First copy."))
+    .topic(@help.Topic::new("dup", "Second copy."))
+    .topic(@help.Topic::new("bad", "- not a sentence"))
+  let faults = try {
+    @help.check(invalid)
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "the code `blank_code` has no help", "a topic is named `all`, which `demo help all` answers with the whole manual",
+      "two topics are named `dup`", "topic `bad` does not open with a sentence",
+    ]),
+  )
+}
