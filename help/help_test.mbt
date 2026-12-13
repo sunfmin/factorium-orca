@@ -322,3 +322,32 @@ test "manual expands constant placeholders and rejects unknown placeholders" {
     ]),
   )
 }
+
+///|
+test "command_help indents multiline item descriptions without padding blank lines" {
+  let h = @help.Help::new(
+    "demo",
+    text="Demo tool.",
+    args=[
+      @help.Arg::option(
+        "mode",
+        help="Selects the mode.\n\nContinues on a second paragraph.",
+        values=[("fast", "Quick mode.\n\nSkips slow checks.")],
+      ),
+    ],
+    commands=[Doctor],
+  )
+  let page = h.command_help("doctor")
+  assert_true(
+    page.contains(
+      "- `--mode <mode>`: Selects the mode.\n" +
+      "\n" +
+      "  Continues on a second paragraph.\n" +
+      "  - Values:\n" +
+      "    - `fast`: Quick mode.\n" +
+      "\n" +
+      "      Skips slow checks.\n",
+    ),
+    msg=page,
+  )
+}
