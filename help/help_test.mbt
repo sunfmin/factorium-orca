@@ -240,3 +240,114 @@ test "command_help renders repeatable, default, and env metadata for options" {
     msg=page,
   )
 }
+
+///|
+enum BlankArgCommand {
+  Run
+}
+
+///|
+impl @help.Command for BlankArgCommand with fn help(self) {
+  match self {
+    Run =>
+      @help.CommandHelp::new(
+        "run",
+        group="Run by the agent",
+        text="Runs a job.",
+        args=[
+          @help.Arg::option("target", help="   "),
+          @help.Arg::flag("quiet", help="Suppress output."),
+        ],
+      )
+  }
+}
+
+///|
+test "check reports missing help on command and top-level arguments" {
+  let invalid = @help.Help::new(
+    "demo",
+    text="Demo tool.",
+    args=[
+      @help.Arg::flag("verbose", help=""),
+      @help.Arg::flag("json", help="Emit JSON."),
+    ],
+    commands=[Run],
+  )
+  let faults = try {
+    @help.check(invalid)
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "`--target <target>` of `demo run` has no help", "`--verbose` of `demo` has no help",
+    ]),
+  )
+}
+
+///|
+test "Faults Show formats each fault on its own line" {
+  let multi = @help.Faults(["first fault", "second fault"])
+  assert_eq(Show::to_string(multi), "first fault\nsecond fault")
+  assert_eq("\{multi}", "first fault\nsecond fault")
+  assert_eq(Show::to_string(@help.Faults(["only fault"])), "only fault")
+  assert_eq(Show::to_string(@help.Faults([])), "")
+}
+
+///|
+test "manual expands constant placeholders and rejects unknown placeholders" {
+  let valid = @help.Help::new("demo", text="Limit is {const:limit}.", commands=[
+    Doctor,
+  ]).constant("limit", 42)
+  let manual = valid.manual()
+  assert_true(manual.contains("Limit is 42."), msg=manual)
+
+  let invalid = @help.Help::new(
+    "demo",
+    text="Missing {const:nope} and {table:none}.",
+    commands=[Doctor],
+  ).constant("limit", 42)
+  let faults = try {
+    ignore(invalid.manual())
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "`demo`: `{const:nope}` names no constant; registered are `limit`", "`demo`: `{table:none}` names no table; registered are none",
+    ]),
+  )
+}
+
+///|
+test "command_help indents multiline item descriptions without padding blank lines" {
+  let h = @help.Help::new(
+    "demo",
+    text="Demo tool.",
+    args=[
+      @help.Arg::option(
+        "mode",
+        help="Selects the mode.\n\nContinues on a second paragraph.",
+        values=[("fast", "Quick mode.\n\nSkips slow checks.")],
+      ),
+    ],
+    commands=[Doctor],
+  )
+  let page = h.command_help("doctor")
+  assert_true(
+    page.contains(
+      "- `--mode <mode>`: Selects the mode.\n" +
+      "\n" +
+      "  Continues on a second paragraph.\n" +
+      "  - Values:\n" +
+      "    - `fast`: Quick mode.\n" +
+      "\n" +
+      "      Skips slow checks.\n",
+    ),
+    msg=page,
+  )
+}
