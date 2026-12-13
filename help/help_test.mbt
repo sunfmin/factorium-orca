@@ -295,3 +295,30 @@ test "Faults Show formats each fault on its own line" {
   assert_eq(Show::to_string(@help.Faults(["only fault"])), "only fault")
   assert_eq(Show::to_string(@help.Faults([])), "")
 }
+
+///|
+test "manual expands constant placeholders and rejects unknown placeholders" {
+  let valid = @help.Help::new("demo", text="Limit is {const:limit}.", commands=[
+    Doctor,
+  ]).constant("limit", 42)
+  let manual = valid.manual()
+  assert_true(manual.contains("Limit is 42."), msg=manual)
+
+  let invalid = @help.Help::new(
+    "demo",
+    text="Missing {const:nope} and {table:none}.",
+    commands=[Doctor],
+  ).constant("limit", 42)
+  let faults = try {
+    ignore(invalid.manual())
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "`demo`: `{const:nope}` names no constant; registered are `limit`", "`demo`: `{table:none}` names no table; registered are none",
+    ]),
+  )
+}
