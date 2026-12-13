@@ -286,3 +286,12 @@ test "check reports missing help on command and top-level arguments" {
     ]),
   )
 }
+
+///|
+test "Faults Show formats each fault on its own line" {
+  let multi = @help.Faults(["first fault", "second fault"])
+  assert_eq(Show::to_string(multi), "first fault\nsecond fault")
+  assert_eq("\{multi}", "first fault\nsecond fault")
+  assert_eq(Show::to_string(@help.Faults(["only fault"])), "only fault")
+  assert_eq(Show::to_string(@help.Faults([])), "")
+}
