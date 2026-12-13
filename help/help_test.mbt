@@ -240,3 +240,49 @@ test "command_help renders repeatable, default, and env metadata for options" {
     msg=page,
   )
 }
+
+///|
+enum BlankArgCommand {
+  Run
+}
+
+///|
+impl @help.Command for BlankArgCommand with fn help(self) {
+  match self {
+    Run =>
+      @help.CommandHelp::new(
+        "run",
+        group="Run by the agent",
+        text="Runs a job.",
+        args=[
+          @help.Arg::option("target", help="   "),
+          @help.Arg::flag("quiet", help="Suppress output."),
+        ],
+      )
+  }
+}
+
+///|
+test "check reports missing help on command and top-level arguments" {
+  let invalid = @help.Help::new(
+    "demo",
+    text="Demo tool.",
+    args=[
+      @help.Arg::flag("verbose", help=""),
+      @help.Arg::flag("json", help="Emit JSON."),
+    ],
+    commands=[Run],
+  )
+  let faults = try {
+    @help.check(invalid)
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "`--target <target>` of `demo run` has no help", "`--verbose` of `demo` has no help",
+    ]),
+  )
+}
