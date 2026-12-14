@@ -36,6 +36,14 @@
       "end": 622,
       "hash": "46e67ad8dddb06d4",
       "reason": "run through the built program by cmd/main's tests 'worktree and terminal commands round-trip against fake orca', 'worktree list returns identity and worktree remove removes by identity', 'doctor answers empty findings when orca runs, exit 0', 'terminal run captures combined output, working directory, and exit code', 'terminal run enforces timeout and validates options' and 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the binary's JSON answer against a fake orca"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 200,
+      "end": 468,
+      "hash": "3312455b17a1f67f",
+      "reason": "run through the built program by cmd/main's tests '--help answers the manual's index', 'a command there is not is refused: usage, exit 2', 'worktree and terminal commands round-trip against fake orca', 'terminal run enforces timeout and validates options' and 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the binary's JSON answer and exit code for what main's parse_worktree/parse_terminal and finish decide"
     }
   ],
   "measured": {
