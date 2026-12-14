@@ -276,29 +276,26 @@ async fn handle_worktree_set(
 /// when `path` is an identity or already gone, so a remove that finishes a
 /// removal goes on.
 async fn uncommitted(path : String) -> Result[Array[String], String] {
-  let exists = path.has_prefix("/") && (@fs.exists(path) catch { _ => false })
-  if !exists {
-    return Ok([])
+  guard path.has_prefix("/") && (@fs.exists(path) catch { _ => false }) else {
+    Ok([])
   }
   let ran = @process.run(
     "git",
     ["-C", path, "status", "--porcelain"],
-    stdin=Empty,
     stdout=Collect,
     stderr=Collect,
     accepted_exit_code=_ => true,
   ) catch {
     err => return Err("git status \{path}: \{err}")
   }
-  if ran.exit_code != 0 {
-    let err_text = ran.stderr_text() catch { _ => "" }
-    return Err(
-      "git status \{path} exited \{ran.exit_code}: \{err_text.trim()}; pass `--force` to remove it unread",
+  guard ran.exit_code == 0 else {
+    let why = (ran.stderr_text() catch { _ => "" }).trim()
+    Err(
+      "git status \{path} exited \{ran.exit_code}: \{why}; pass `--force` to remove it unread",
     )
   }
-  let out = ran.stdout_text() catch { _ => "" }
   Ok(
-    out
+    (ran.stdout_text() catch { _ => "" })
     .split("\n")
     .filter(line => line.length() > 3)
     .map(line => line[3:].to_owned())

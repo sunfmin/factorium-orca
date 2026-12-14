@@ -287,12 +287,8 @@ fn parse_worktree(args : @argparse.Matches) -> Result[@core.Request, String] {
         Ok(v) => v
         Err(e) => return Err(e)
       }
-      Ok(
-        @core.Request::WorktreeRemove(
-          path~,
-          force=args.flags.get("force").unwrap_or(false),
-        ),
-      )
+      let force = args.flags.get("force").unwrap_or(false)
+      Ok(@core.Request::WorktreeRemove(path~, force~))
     }
     "clear" => {
       let path = match required(args, "path", "worktree clear") {
