@@ -569,3 +569,33 @@ test "Fields::or, optional, and unknown decode defaults, nullables, and command 
     None => fail("expected unknown command+verb error")
   }
 }
+
+///|
+test "parse answers index or command help for --help/-h, stops at --, and refuses broken help" {
+  let h = sample_help()
+  match h.parse(["--help"]) {
+    Answer(text) => assert_eq(text, h.index())
+    _ => fail("expected Answer for --help")
+  }
+  match h.parse(["worktree", "-h"]) {
+    Answer(text) => assert_eq(text, h.command_help("worktree"))
+    _ => fail("expected Answer for command -h")
+  }
+  // `--help` after `--` is treated as a positional value, not the help flag
+  match h.parse(["worktree", "--", "--help"]) {
+    Refused(why) =>
+      assert_eq(why, "`<verb>` takes `create`, `list`, not `--help`")
+    _ => fail("expected Refused when --help follows --")
+  }
+  // Faults while rendering help are returned as Refused
+  let broken = @help.Help::new("demo", text="See [missing](help:nope).", commands=[
+    Doctor,
+  ]).topic(@help.Topic::new("output", "Output contract."))
+  match broken.parse(["--help"]) {
+    Refused(why) =>
+      assert_eq(
+        why, "`demo`: the link `help:nope` names no topic; topics are `output`",
+      )
+    _ => fail("expected Refused for broken help")
+  }
+}
