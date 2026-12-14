@@ -1,0 +1,10 @@
+{
+  "tree": "5d7d4bf9e6452e84f1c275af3d8214acae0f444d+d1fba762150c532c",
+  "lines": 500,
+  "serves": "factorium-orca#4",
+  "considered": "tide-cli upgrade's new skeleton files help/request.mbt, scratch/ and scripts/scratch-left.sh; deleting or editing any of them",
+  "reviewer": "codex:01a27584-dab7-7d41-b79a-a8d43953f2ac:default",
+  "author": "claude-code:162c16a3-4399-5b6a-9bc1-5e1306d6ac30:opus",
+  "cut": "In help/request.mbt, build each command’s common fields and verb cases once, keeping the verb’s help and ordered fields on its case, so request_source can emit declarations and codecs without rescanning all cases or looking verb help back up. Reuse Fields::take in Fields::command and Fields::verb to remove duplicate lookup and read tracking while keeping their tag-specific errors. In scripts/scratch-left.sh, extract and validate the PID with shell parameter expansion instead of running basename and awk for each path.",
+  "answer": "Not cut here: each file is headed as tide-cli's skeleton 25 and owned by its hash. An edit here is a drift-edited finding (what task 5 just cleared), and upgrade leaves the file behind. Deleting one gets it written back as missing. The cuts belong in the skeleton: the Fields::take cut is tide-cli#108 (in progress), the request_source and scratch-left.sh cuts are filed as tide-cli#109; the next tide-cli upgrade carries them here."
+}

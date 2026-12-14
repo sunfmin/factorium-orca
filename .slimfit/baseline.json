@@ -12,6 +12,24 @@
   },
   "loosened": [],
   "kept": [],
+  "kept_files": [
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "prod_lines": 578,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: the package's whole interface is one function, handle(Request) -> Answer; behind it sit every orca call, its JSON decoding, retries and the dirty-worktree check. Deleting it would push all of that into the binary. Its tests go through that interface, the built binary against a fake orca. Its churn is new commands added behind the same one function, not leaks through the interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "prod_lines": 434,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep: the executable's only interface is its command line (the manual and argv in, one JSON answer and exit code out); parse_worktree/parse_terminal turn argv into a core Request and hand it to service.handle, with no module of its own exposed to callers. Its churn is new verbs and flags. The repeated required(...) matches are local verbosity, not a shallow interface, and a split would only move them around."
+    }
+  ],
   "kept_spans": [
     {
       "suite": "moonbit",
@@ -28,6 +46,22 @@
       "end": 36,
       "hash": "afe3336214b3eeaf",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (doctor, --version, --help, refusal, worktree/terminal round-trip, worktree identity, and terminal run tests)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 15,
+      "end": 622,
+      "hash": "46e67ad8dddb06d4",
+      "reason": "run through the built program by cmd/main's tests 'worktree and terminal commands round-trip against fake orca', 'worktree list returns identity and worktree remove removes by identity', 'doctor answers empty findings when orca runs, exit 0', 'terminal run captures combined output, working directory, and exit code', 'terminal run enforces timeout and validates options' and 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the binary's JSON answer against a fake orca"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 200,
+      "end": 468,
+      "hash": "3312455b17a1f67f",
+      "reason": "run through the built program by cmd/main's tests '--help answers the manual's index', 'a command there is not is refused: usage, exit 2', 'worktree and terminal commands round-trip against fake orca', 'terminal run enforces timeout and validates options' and 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the binary's JSON answer and exit code for what main's parse_worktree/parse_terminal and finish decide"
     }
   ],
   "measured": {
