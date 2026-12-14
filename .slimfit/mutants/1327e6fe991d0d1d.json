@@ -1,0 +1,22 @@
+{
+  "tree": "9c17e85010cbb16bdb24ee266550b560fb8feee2+d1fba762150c532c",
+  "picker": "codex:01a274b4-4680-7260-8f66-8d883b4cc0eb:default",
+  "author": "agy:bc20bf0f-b471-5040-9daf-4c1cdbbd90dd:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:279:64: replace false with true in uncommitted [m-379c5e8e24288acc]",
+        "why": "An error checking whether an absolute path exists would now trigger Git status, while the fixtures exercise ordinary filesystem checks.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:279:30: replace && with || in uncommitted [m-e795c7dcc36f57b0]",
+        "why": "A vanished absolute path would now reach Git status, so this can survive unless a test checks that removal can finish after the directory is gone.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 56
+}

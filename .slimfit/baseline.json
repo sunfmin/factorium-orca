@@ -1,34 +1,18 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 2126,
-      "test_lines": 783,
-      "tests": 23,
+      "prod_lines": 2176,
+      "test_lines": 831,
+      "tests": 25,
       "failures": 0,
       "test_seconds": 0.767,
-      "covered_lines": 372,
+      "covered_lines": 375,
       "uncovered_lines": 449
     }
   },
   "loosened": [],
   "kept": [],
   "kept_spans": [
-    {
-      "suite": "moonbit",
-      "file": "service/service.mbt",
-      "start": 15,
-      "end": 584,
-      "hash": "39c4a9f800670b98",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt (doctor, worktree and terminal commands round-trip, worktree list/remove identity, and terminal run tests)"
-    },
-    {
-      "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "start": 196,
-      "end": 463,
-      "hash": "54a94adab4e54e66",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt (--version, --help, refusal, doctor, worktree/terminal round-trip, worktree identity, and terminal run tests)"
-    },
     {
       "suite": "moonbit",
       "file": "help/parse.mbt",
@@ -48,8 +32,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 449,
-      "test_seconds": 0.848
+      "uncovered_lines": 469,
+      "test_seconds": 0.998
     }
   }
 }

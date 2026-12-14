@@ -1,0 +1,29 @@
+{
+  "tip": "9c17e85010cbb16bdb24ee266550b560fb8feee2",
+  "from": "94ff93675187a2838451c7151d2cfd5c51ccf281",
+  "pool": 6,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:307:6: replace !force with false in handle_worktree_remove [m-a4fd31bde80da963]",
+        "outcome": "killed"
+      },
+      {
+        "name": "cmd/main/main.mbt:290:53: replace false with true in parse_worktree [m-09d9653a16125c76]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:299:35: replace > with < in uncommitted [m-5943f262454effcd]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:287:29: replace true with false in uncommitted [m-832a80c9a9c15f47]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:291:23: replace == with != in uncommitted [m-a2d4e0d085144663]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
