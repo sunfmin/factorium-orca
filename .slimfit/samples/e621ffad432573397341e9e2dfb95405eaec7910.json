@@ -1,0 +1,29 @@
+{
+  "tip": "e621ffad432573397341e9e2dfb95405eaec7910",
+  "from": "f7451befa6b26f2e86babbc2bccc50470ef4ec25",
+  "pool": 69,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "help/request.mbt:171:6: replace inner == \"\" with true in applied [m-33c27c624de84072]",
+        "outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:561:8: replace (arg.kind is Flag) != (field is Switch) with true in field_faults [m-4c34716e0baad193]",
+        "outcome": "survived"
+      },
+      {
+        "name": "help/help.mbt:195:21: replace true with false in CommandHelp::new [m-7de8ac13ea4c644f]",
+        "outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:26:40: replace + with - in FieldType::moonbit [m-61b60b06fe535d2c]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "help/request.mbt:465:8: replace !self.read.contains(key) with true in Fields::end [m-6e203de461de0c76]",
+        "outcome": "survived"
+      }
+    ]
+  }
+}
