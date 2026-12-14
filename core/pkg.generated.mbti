@@ -40,6 +40,7 @@ pub(all) enum Answer {
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
 pub fn Answer::backend(String) -> Self
+pub fn Answer::dirty(String, Array[String]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::usage(String) -> Self
@@ -74,6 +75,7 @@ pub impl @json.ToJson for Finding
 pub(all) enum Refusal {
   Usage
   Backend
+  Dirty
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -87,7 +89,7 @@ pub(all) enum Request {
   WorktreeCreate(repo~ : String, name~ : String, branch~ : String, rev~ : String, comment~ : String)
   WorktreeList
   WorktreeSet(path~ : String, name~ : String?, comment~ : String?)
-  WorktreeRemove(path~ : String)
+  WorktreeRemove(path~ : String, force~ : Bool)
   WorktreeClear(path~ : String)
   TerminalOpen(dir~ : String, title~ : String, command~ : String, group~ : String?)
   TerminalRun(dir~ : String, title~ : String, command~ : String, group~ : String?, timeout~ : Int32)
