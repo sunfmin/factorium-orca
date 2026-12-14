@@ -599,3 +599,44 @@ test "parse answers index or command help for --help/-h, stops at --, and refuse
     _ => fail("expected Refused for broken help")
   }
 }
+
+///|
+#derive(Eq, Debug)
+struct VerbDecoded {
+  command : String
+  verb : String?
+}
+
+///|
+impl @json.FromJson for VerbDecoded with fn from_json(json, path) {
+  let fields = @help.Fields::new(json, path)
+  let command = fields.command()
+  let verb = fields.verb()
+  fields.end()
+  { command, verb, }
+}
+
+///|
+test "Fields::verb reads optional string verb, marks it read, and rejects non-string verbs" {
+  let without_verb : VerbDecoded = @json.from_json(@help.tagged("status", []))
+  assert_eq(without_verb, { command: "status", verb: None, })
+
+  let with_verb : VerbDecoded = @json.from_json(
+    @help.tagged("worktree", [], verb="list"),
+  )
+  assert_eq(with_verb, { command: "worktree", verb: Some("list"), })
+
+  let bad_verb = try {
+    let _ : VerbDecoded = @json.from_json(
+      @help.tagged("worktree", [("verb", Json::number(1.0))]),
+    )
+    None
+  } catch {
+    e => Some(e.to_string())
+  }
+  match bad_verb {
+    Some(msg) =>
+      assert_true(msg.contains("a request's `verb` is a string"), msg~)
+    None => fail("expected error for non-string verb")
+  }
+}
