@@ -28,6 +28,14 @@
       "end": 36,
       "hash": "afe3336214b3eeaf",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt (doctor, --version, --help, refusal, worktree/terminal round-trip, worktree identity, and terminal run tests)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "start": 15,
+      "end": 622,
+      "hash": "46e67ad8dddb06d4",
+      "reason": "run through the built program by cmd/main's tests 'worktree and terminal commands round-trip against fake orca', 'worktree list returns identity and worktree remove removes by identity', 'doctor answers empty findings when orca runs, exit 0', 'terminal run captures combined output, working directory, and exit code', 'terminal run enforces timeout and validates options' and 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the binary's JSON answer against a fake orca"
     }
   ],
   "measured": {
