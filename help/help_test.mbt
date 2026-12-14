@@ -512,14 +512,14 @@ struct DecodedFields {
 ///|
 impl @json.FromJson for DecodedFields with fn from_json(json, path) {
   let fields = @help.Fields::new(json, path)
-  match (fields.command(), None) {
-    ("item", None) => {
+  match fields.command() {
+    "item" => {
       let count : Int32 = fields.or("count", 7)
       let note : String? = fields.optional("note")
       fields.end()
       { count, note, }
     }
-    (cmd, _) =>
+    cmd =>
       raise fields.unknown(cmd, if cmd == "job" { Some("bogus") } else { None })
   }
 }
