@@ -501,3 +501,71 @@ test "request encodes optional, list, and default fields and rejects missing or 
   guard h.parse(["job", "run"]) is Run(cmd5, m5) else { fail("expected Run") }
   assert_eq(h.request(cmd5, m5), Err("`demo job run` takes `--name <NAME>`"))
 }
+
+///|
+#derive(Eq, Debug)
+struct DecodedFields {
+  count : Int32
+  note : String?
+}
+
+///|
+impl @json.FromJson for DecodedFields with fn from_json(json, path) {
+  let fields = @help.Fields::new(json, path)
+  match (fields.command(), None) {
+    ("item", None) => {
+      let count : Int32 = fields.or("count", 7)
+      let note : String? = fields.optional("note")
+      fields.end()
+      { count, note, }
+    }
+    (cmd, _) =>
+      raise fields.unknown(cmd, if cmd == "job" { Some("bogus") } else { None })
+  }
+}
+
+///|
+test "Fields::or, optional, and unknown decode defaults, nullables, and command errors" {
+  // Missing keys fall back to default and None
+  let defaulted : DecodedFields = @json.from_json(@help.tagged("item", []))
+  assert_eq(defaulted, { count: 7, note: None, })
+
+  // Explicit null for optional becomes None and is marked read (accepted by end)
+  let nulled : DecodedFields = @json.from_json(
+    @help.tagged("item", [("note", Json::null())]),
+  )
+  assert_eq(nulled, { count: 7, note: None, })
+
+  // Explicit values override default and populate Some
+  let present : DecodedFields = @json.from_json(
+    @help.tagged("item", [
+      ("count", Json::number(12.0)),
+      ("note", Json::string("hello")),
+    ]),
+  )
+  assert_eq(present, { count: 12, note: Some("hello"), })
+
+  // Unknown command without verb
+  let err_no_verb = try {
+    let _ : DecodedFields = @json.from_json(@help.tagged("ghost", []))
+    None
+  } catch {
+    e => Some(e.to_string())
+  }
+  match err_no_verb {
+    Some(msg) => assert_true(msg.contains("no command `ghost`"), msg~)
+    None => fail("expected unknown command error")
+  }
+
+  // Unknown command with verb
+  let err_with_verb = try {
+    let _ : DecodedFields = @json.from_json(@help.tagged("job", []))
+    None
+  } catch {
+    e => Some(e.to_string())
+  }
+  match err_with_verb {
+    Some(msg) => assert_true(msg.contains("no command `job bogus`"), msg~)
+    None => fail("expected unknown command+verb error")
+  }
+}
