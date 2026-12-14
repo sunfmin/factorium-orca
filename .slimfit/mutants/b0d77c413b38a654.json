@@ -1,0 +1,40 @@
+{
+  "tree": "e621ffad432573397341e9e2dfb95405eaec7910+ac245f14028aaed7",
+  "picker": "codex:01a275a2-c213-70f3-9945-e3f18a3bbe14:default",
+  "author": "agy:022b98e4-0c99-53da-b251-4b4eebcbaccf:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "help/help.mbt:440:48: replace != with == in Help::arguments [m-963529eb5f03adfa]",
+        "why": "Help tests that assert headings and option names may miss whether empty defaults are hidden and nonempty defaults are shown.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "help/request.mbt:83:15: replace true with false in fields_of [m-d588b8154feef13c]",
+        "why": "Verb-based examples may miss that a command without verbs loses all of its declared fields when converted from argv to JSON.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:304:57: replace == with != in Help::request_source [m-431362cb6560b2b2]",
+        "why": "Generated declarations and codecs can still compile and round-trip while a verb's doc comment describes a different verb.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:465:8: replace !self.read.contains(key) with false in Fields::end [m-7d5b2f5c94c687e3]",
+        "why": "Valid JSON round trips may pass even when the decoder silently accepts an extra key on an otherwise valid request.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:579:32: replace || with && in field_faults [m-4b4cac02a6cb34e9]",
+        "why": "Validation may cover duplicate common fields while missing a common field whose key collides with a field scoped to one verb.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 503
+}
