@@ -12,6 +12,16 @@
   },
   "loosened": [],
   "kept": [],
+  "kept_files": [
+    {
+      "suite": "moonbit",
+      "file": "service/service.mbt",
+      "prod_lines": 578,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Already deep: the package's whole interface is one function, handle(Request) -> Answer; behind it sit every orca call, its JSON decoding, retries and the dirty-worktree check. Deleting it would push all of that into the binary. Its tests go through that interface, the built binary against a fake orca. Its churn is new commands added behind the same one function, not leaks through the interface."
+    }
+  ],
   "kept_spans": [
     {
       "suite": "moonbit",
