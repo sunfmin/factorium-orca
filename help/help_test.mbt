@@ -640,3 +640,232 @@ test "Fields::verb reads optional string verb, marks it read, and rejects non-st
     None => fail("expected error for non-string verb")
   }
 }
+
+///|
+test "nullable encodes Some as its JSON value and None as null" {
+  assert_eq(@help.nullable(Some(4)), Json::number(4.0))
+  assert_eq(@help.nullable(Some("ok")), Json::string("ok"))
+  let none : Int32? = None
+  assert_eq(@help.nullable(none), Json::null())
+}
+
+///|
+enum RichRequestCommand {
+  Deploy
+}
+
+///|
+impl @help.Command for RichRequestCommand with fn help(self) {
+  match self {
+    Deploy =>
+      @help.CommandHelp::new(
+        "deploy",
+        group="Run by the agent",
+        text="Deploys a release.",
+        args=[
+          @help.Arg::positional("verb", help="Action.", values=[
+            ("push", "Pushes a build."),
+          ]),
+          @help.Arg::option(
+            "count",
+            help="Replica count.",
+            default="5",
+            field=Whole,
+            verbs=["push"],
+          ),
+          @help.Arg::option(
+            "tag",
+            help="Release tag.",
+            default="v1",
+            field=Text,
+            verbs=["push"],
+          ),
+          @help.Arg::option("mode", help="Rollout mode.", field=Code("Mode"), verbs=[
+            "push",
+          ]),
+          @help.Arg::option(
+            "note",
+            help="Optional note.",
+            field=Optional(Text),
+            verbs=["push"],
+          ),
+          @help.Arg::option(
+            "items",
+            help="Artifact list.",
+            repeatable=true,
+            field=List(Text),
+            verbs=["push"],
+          ),
+        ],
+      )
+  }
+}
+
+///|
+test "request_source emits Code, Optional, List, Whole, and defaulted field declarations and codecs" {
+  let h = @help.Help::new("demo", text="Demo tool.", commands=[
+    RichRequestCommand::Deploy,
+  ])
+  @help.check(h)
+  let src = h.request_source(rewrite="demo gen")
+  assert_true(src.contains("  Deploy(DeployVerb)\n"), msg=src)
+  assert_true(
+    src.contains(
+      "  Push(count~ : Int32, tag~ : String, mode~ : Mode, note~ : String?, items~ : Array[String])\n",
+    ),
+    msg=src,
+  )
+  assert_true(src.contains("@help.nullable(note)"), msg=src)
+  assert_true(src.contains("count=fields.or(\"count\", 5)"), msg=src)
+  assert_true(src.contains("tag=fields.or(\"tag\", \"v1\")"), msg=src)
+  assert_true(src.contains("note=fields.optional(\"note\")"), msg=src)
+}
+
+///|
+enum BadFieldsCommand {
+  NoReq
+  Broken
+}
+
+///|
+impl @help.Command for BadFieldsCommand with fn help(self) {
+  match self {
+    NoReq =>
+      @help.CommandHelp::new(
+        "noreq",
+        group="Run by the agent",
+        text="Not a request.",
+        request=false,
+        args=[@help.Arg::option("x", help="Stray field.", field=Text)],
+      )
+    Broken =>
+      @help.CommandHelp::new(
+        "broken",
+        group="Run by the agent",
+        text="Misconfigured fields.",
+        args=[
+          @help.Arg::positional("verb", help="Action.", values=[
+            ("run", "Runs it."),
+          ]),
+          @help.Arg::flag("bad-flag", help="Flag with Text.", field=Text),
+          @help.Arg::option("bad-opt", help="Option with Switch.", field=Switch),
+          @help.Arg::option(
+            "bad-list",
+            help="Non-repeatable List.",
+            field=List(Text),
+          ),
+          @help.Arg::option(
+            "cmd-key",
+            help="Reserved command key.",
+            field=Text,
+            key="command",
+          ),
+          @help.Arg::option(
+            "ghost-verb",
+            help="Unknown verb target.",
+            field=Text,
+            verbs=["nope"],
+          ),
+          @help.Arg::option(
+            "first",
+            help="First verb-scoped key.",
+            field=Text,
+            key="dup",
+            verbs=["run"],
+          ),
+          @help.Arg::option(
+            "second",
+            help="Second verb-scoped key.",
+            field=Text,
+            key="dup",
+            verbs=["run"],
+          ),
+        ],
+      )
+  }
+}
+
+///|
+test "check reports invalid request field declarations" {
+  let h = @help.Help::new("demo", text="Demo tool.", commands=[
+    BadFieldsCommand::NoReq,
+    BadFieldsCommand::Broken,
+  ])
+  let faults = try {
+    @help.check(h)
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "`--x <x>` of `demo noreq` declares a field, and the command is no request",
+      "`--bad-flag` of `demo broken`: a flag's field, and only a flag's, is `Switch`",
+      "`--bad-opt <bad-opt>` of `demo broken`: a flag's field, and only a flag's, is `Switch`",
+      "`--bad-list <bad-list>` of `demo broken`: a `List` field is a repeatable option's",
+      "`--cmd-key <cmd-key>` of `demo broken`: its key `command` is the request's tag",
+      "`--ghost-verb <ghost-verb>` of `demo broken`: no verb `nope`; its verbs are `run`",
+      "`--second <second>` of `demo broken`: a second field `dup`",
+    ]),
+  )
+}
+
+///|
+#derive(Eq, Debug)
+struct NeedDecoded {
+  name : String
+}
+
+///|
+impl @json.FromJson for NeedDecoded with fn from_json(json, path) {
+  let fields = @help.Fields::new(json, path)
+  ignore(fields.command())
+  let name : String = fields.need("name")
+  fields.end()
+  { name, }
+}
+
+///|
+test "Fields rejects non-object requests, missing command, and missing required keys" {
+  let bad_shape = try {
+    let _ : NeedDecoded = @json.from_json(Json::array([]))
+    None
+  } catch {
+    e => Some(e.to_string())
+  }
+  match bad_shape {
+    Some(msg) =>
+      assert_true(
+        msg.contains("a request is an object naming its `command`"),
+        msg~,
+      )
+    None => fail("expected error for non-object JSON")
+  }
+
+  let no_command = try {
+    let _ : NeedDecoded = @json.from_json(Json::object({}))
+    None
+  } catch {
+    e => Some(e.to_string())
+  }
+  match no_command {
+    Some(msg) =>
+      assert_true(
+        msg.contains("a request is an object naming its `command`"),
+        msg~,
+      )
+    None => fail("expected error for missing command")
+  }
+
+  let no_name = try {
+    let _ : NeedDecoded = @json.from_json(@help.tagged("status", []))
+    None
+  } catch {
+    e => Some(e.to_string())
+  }
+  match no_name {
+    Some(msg) => assert_true(msg.contains("the request names no `name`"), msg~)
+    None => fail("expected error for missing required key")
+  }
+}
