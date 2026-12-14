@@ -20,6 +20,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Already deep: the package's whole interface is one function, handle(Request) -> Answer; behind it sit every orca call, its JSON decoding, retries and the dirty-worktree check. Deleting it would push all of that into the binary. Its tests go through that interface, the built binary against a fake orca. Its churn is new commands added behind the same one function, not leaks through the interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "prod_lines": 434,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Already deep: the executable's only interface is its command line (the manual and argv in, one JSON answer and exit code out); parse_worktree/parse_terminal turn argv into a core Request and hand it to service.handle, with no module of its own exposed to callers. Its churn is new verbs and flags. The repeated required(...) matches are local verbosity, not a shallow interface, and a split would only move them around."
     }
   ],
   "kept_spans": [
