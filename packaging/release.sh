@@ -24,7 +24,9 @@
 #                             it: <outdir> holds `<name>` and the formula
 #                             `<name>.rb`, its url and sha256 left as @URL@
 #                             and @SHA256@ for the tap to fill in. Signs
-#                             nothing, needs no secret.
+#                             nothing, needs no secret. Refuses first, before
+#                             building, a moon.mod `description` the formula
+#                             cannot carry (described, below)
 #   release.sh binary <vX.Y.Z[-pre]> <outdir>
 #                             build's binary alone, on any host moon runs on
 #                             (macOS arm64, Linux, Windows in Git Bash):
@@ -138,21 +140,57 @@ binary() {
     }
 }
 
+# described: answers (in $desc) moon.mod's `description`, the formula's
+# desc, or refuses it, naming the rule it breaks: one English sentence of
+# what the tool does for an agent, at most 80 characters (Homebrew's
+# MAX_DESC_LENGTH), not starting with the tool's name, naming no way it is
+# made (`binary`, `parses a command`), no period at its end: the rules
+# tide-cli's skeleton is to carry too.
+described() {
+    desc=$(sed -n 's/^description = "\(.*\)"$/\1/p' moon.mod)
+    lower=$(printf '%s\n' "$desc" | tr '[:upper:]' '[:lower:]')
+    if [ -z "$desc" ]; then
+        broken="is empty"
+    elif [ ${#desc} -gt 80 ]; then
+        broken="is ${#desc} characters, more than Homebrew's 80"
+    else
+        case $lower in
+        "$NAME"*) broken="starts with the tool's name" ;;
+        *binary* | *"parses a command"*) broken="says how the tool is made ('binary', 'parses a command'), not what it does" ;;
+        *.) broken="ends with a period" ;;
+        *) return 0 ;;
+        esac
+    fi
+    echo "release: moon.mod's description \"$desc\" $broken: write one English sentence of what $NAME does for an agent, at most 80 characters, not starting with its name, without 'binary' or 'parses a command', with no period at its end" >&2
+    exit 1
+}
+
+# for_agents: answers (in $agent) the formula's line marking the tool an
+# agent's, `# audience: agent`, when the repo holds skills/<name>/SKILL.md;
+# empty when it does not.
+for_agents() {
+    agent=
+    [ -f "skills/$NAME/SKILL.md" ] || return 0
+    agent="  # audience: agent
+"
+}
+
 # build <release or empty> <outdir>: the macOS arm64 binary and the formula
 # in <outdir>; answers (in $version) the version the binary says. An empty
-# release builds the development form.
+# release builds the development form. The formula's desc and agent line
+# are checked first, before anything is built.
 build() {
+    described
+    for_agents
     binary "$1" "$2"
     archs=$(lipo -archs "$bin")
     [ "$archs" = "$ARCHS" ] || {
         echo "release: $bin holds '$archs', not '$ARCHS'" >&2
         exit 1
     }
-    desc=$(sed -n 's/^description = "\(.*\)"$/\1/p' moon.mod)
-    [ -n "$desc" ] || desc=$NAME
     cat >"$2/$NAME.rb" <<FORMULA
 class $CLASS < Formula
-  desc "$desc"
+${agent}  desc "$desc"
   homepage "$REPO"
   url "@URL@"
   sha256 "@SHA256@"
