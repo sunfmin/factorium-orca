@@ -351,3 +351,34 @@ test "command_help indents multiline item descriptions without padding blank lin
     msg=page,
   )
 }
+
+///|
+test "parse refuses disallowed positional and option values and formats argparse failures" {
+  let h = @help.Help::new(
+    "demo",
+    text="Demo tool.",
+    args=[
+      @help.Arg::option("format", help="Output format.", values=[
+        ("json", "JSON output."),
+        ("text", "Plain text."),
+      ]),
+    ],
+    commands=[Doctor, Worktree, Help],
+  )
+  match h.parse(["worktree", "bogus", "--format", "xml"]) {
+    Refused(why) =>
+      assert_eq(
+        why, "`<verb>` takes `create`, `list`, not `bogus`; `--format` takes `json`, `text`, not `xml`",
+      )
+    _ => fail("expected Refused for disallowed values")
+  }
+  match h.parse(["nosuch"]) {
+    Refused(why) => {
+      assert_true(!why.has_prefix("error: "), msg=why)
+      assert_true(why.contains("nosuch"), msg=why)
+      assert_true(why.has_suffix("; run `demo --help`"), msg=why)
+      assert_true(!why.contains("\n"), msg=why)
+    }
+    _ => fail("expected Refused for unknown subcommand")
+  }
+}
