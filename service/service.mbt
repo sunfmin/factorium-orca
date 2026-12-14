@@ -289,9 +289,8 @@ async fn uncommitted(path : String) -> Result[Array[String], String] {
     err => return Err("git status \{path}: \{err}")
   }
   guard ran.exit_code == 0 else {
-    let why = (ran.stderr_text() catch { _ => "" }).trim()
     Err(
-      "git status \{path} exited \{ran.exit_code}: \{why}; pass `--force` to remove it unread",
+      "git status \{path} exited \{ran.exit_code}: \{(ran.stderr_text() catch { _ => "" }).trim()}; pass `--force` to remove it unread",
     )
   }
   Ok(
