@@ -272,7 +272,49 @@ async fn handle_worktree_set(
 }
 
 ///|
-async fn handle_worktree_remove(path : String) -> @core.Answer {
+/// The files `git status --porcelain` names in the worktree at `path`; none
+/// when `path` is an identity or already gone, so a remove that finishes a
+/// removal goes on.
+async fn uncommitted(path : String) -> Result[Array[String], String] {
+  let exists = path.has_prefix("/") && (@fs.exists(path) catch { _ => false })
+  if !exists {
+    return Ok([])
+  }
+  let ran = @process.run(
+    "git",
+    ["-C", path, "status", "--porcelain"],
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  ) catch {
+    err => return Err("git status \{path}: \{err}")
+  }
+  if ran.exit_code != 0 {
+    let err_text = ran.stderr_text() catch { _ => "" }
+    return Err(
+      "git status \{path} exited \{ran.exit_code}: \{err_text.trim()}; pass `--force` to remove it unread",
+    )
+  }
+  let out = ran.stdout_text() catch { _ => "" }
+  Ok(
+    out
+    .split("\n")
+    .filter(line => line.length() > 3)
+    .map(line => line[3:].to_owned())
+    .collect(),
+  )
+}
+
+///|
+async fn handle_worktree_remove(path : String, force~ : Bool) -> @core.Answer {
+  if !force {
+    match uncommitted(path) {
+      Ok([]) => ()
+      Ok(files) => return @core.Answer::dirty(path, files)
+      Err(e) => return @core.Answer::backend(e)
+    }
+  }
   let by_path = path.has_prefix("/")
   let sel = if by_path { "path:\{path}" } else { path }
   match call_orca(["worktree", "rm", "--worktree", sel, "--force"]) {
@@ -541,7 +583,7 @@ pub async fn handle(request : @core.Request) -> @core.Answer {
     WorktreeList => handle_worktree_list()
     WorktreeSet(path~, name~, comment~) =>
       handle_worktree_set(path, name, comment)
-    WorktreeRemove(path~) => handle_worktree_remove(path)
+    WorktreeRemove(path~, force~) => handle_worktree_remove(path, force~)
     WorktreeClear(path~) =>
       match clear_worktree(path) {
         Ok(_) => @core.Answer::Ok

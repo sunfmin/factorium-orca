@@ -48,12 +48,25 @@ async fn run(
 }
 
 ///|
+/// Makes `dir` an empty git repository, as a worktree with nothing
+/// uncommitted.
+async fn git_init(dir : String) -> Unit {
+  let _ = @process.run(
+    "git",
+    ["init", "-q", dir],
+    stdout=Collect,
+    stderr=Collect,
+  )
+}
+
+///|
 /// Writes an executable fake `orca` script in a temp directory and returns
 /// (dir, script_path, wt_dir).
 async fn fake_orca(tag : String) -> (String, String, String) {
   let dir = "/tmp/factorium-orca-test-\{tag}-\{@async.now()}"
   let wt = "\{dir}/wt-1"
   @fs.mkdir(wt, recursive=true, allow_existing=true)
+  git_init(wt)
   let script = "\{dir}/fake-orca.sh"
   let body =
     $|#!/bin/sh
@@ -331,6 +344,7 @@ async test "worktree list returns identity and worktree remove removes by identi
 
   let existing_fail = "\{dir}/fail-existing"
   @fs.mkdir(existing_fail, recursive=true, allow_existing=true)
+  git_init(existing_fail)
   let (c5, o5, _) = run(
     ["worktree", "remove", "--path", existing_fail],
     exe~,
@@ -462,4 +476,50 @@ async test "terminal run enforces timeout and validates options" {
 ///|
 test "the manual is whole" {
   @help.check(manual())
+}
+
+///|
+async test "worktree remove refuses uncommitted changes, naming them; --force removes" {
+  let exe = binary()
+  let (dir, script, wt) = fake_orca("dirty")
+  let env = { "FACTORIUM_ORCA_BIN": script }
+  @fs.write_text("\{wt}/new.txt", "new\n", create_mode=CreateOrTruncate)
+
+  // 1. Refused while it holds an untracked file: named, the tree kept, orca not asked.
+  let (c1, o1, e1) = run(
+    ["worktree", "remove", "--path", wt],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq((c1, e1), (3, ""))
+  let refused : @core.Answer = @json.from_json(@json.parse(o1))
+  guard refused is Refused(faults~, ..) && faults.length() == 1 else {
+    fail("expected Refused, got \{o1}")
+  }
+  assert_eq(faults[0].code, Dirty)
+  assert_true(faults[0].message.contains("new.txt"), msg=o1)
+  assert_true(faults[0].fix.contains("--force"), msg=o1)
+  assert_true(@fs.exists("\{wt}/new.txt"))
+  assert_false(@fs.exists("\{dir}/rm.log"))
+
+  // 2. `--force` removes it anyway.
+  let (c2, o2, e2) = run(
+    ["worktree", "remove", "--path", wt, "--force"],
+    exe~,
+    extra_env=env,
+  )
+  assert_eq((c2, e2), (0, ""))
+  assert_eq(@json.parse(o2), { "ok": true })
+  assert_eq(
+    @fs.read_text("\{dir}/rm.log"),
+    "worktree rm --worktree path:\{wt} --force --json\n",
+  )
+  @fs.remove(dir, recursive=true, allow_missing=true)
+}
+
+///|
+async test "worktree remove --help names --force" {
+  let (code, out, _) = run(["worktree", "remove", "--help"])
+  assert_eq(code, 0)
+  assert_true(out.contains("--force"), msg=out)
 }
