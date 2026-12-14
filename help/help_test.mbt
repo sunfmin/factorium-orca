@@ -382,3 +382,122 @@ test "parse refuses disallowed positional and option values and formats argparse
     _ => fail("expected Refused for unknown subcommand")
   }
 }
+
+///|
+enum RequestCommand {
+  Job
+}
+
+///|
+impl @help.Command for RequestCommand with fn help(self) {
+  match self {
+    Job =>
+      @help.CommandHelp::new(
+        "job",
+        group="Run by the agent",
+        text="Runs a job.",
+        args=[
+          @help.Arg::positional("verb", help="Action.", values=[
+            ("run", "Starts a job."),
+          ]),
+          @help.Arg::option(
+            "name",
+            help="Job name.",
+            value_name="NAME",
+            field=Text,
+            verbs=["run"],
+          ),
+          @help.Arg::option(
+            "limit",
+            help="Optional cap.",
+            field=Optional(Whole),
+            verbs=["run"],
+          ),
+          @help.Arg::option(
+            "id",
+            help="Item ID.",
+            repeatable=true,
+            field=List(Whole),
+            verbs=["run"],
+          ),
+          @help.Arg::option(
+            "retries",
+            help="Retry count.",
+            default="3",
+            field=Whole,
+            verbs=["run"],
+          ),
+        ],
+      )
+  }
+}
+
+///|
+test "request encodes optional, list, and default fields and rejects missing or bad values" {
+  let h = @help.Help::new("demo", text="Demo tool.", commands=[
+    RequestCommand::Job,
+  ])
+  @help.check(h)
+
+  // Omitted optional -> null, empty string on defaulted option -> parsed default, empty list -> []
+  guard h.parse(["job", "run", "--name", "build", "--retries", ""])
+    is Run(cmd1, m1) else {
+    fail("expected Run")
+  }
+  assert_eq(
+    h.request(cmd1, m1),
+    Ok(
+      @help.tagged(
+        "job",
+        [
+          ("name", Json::string("build")),
+          ("limit", Json::null()),
+          ("id", Json::array([])),
+          ("retries", Json::number(3.0)),
+        ],
+        verb="run",
+      ),
+    ),
+  )
+
+  // Present optional and repeatable whole list values
+  guard h.parse([
+      "job", "run", "--name", "build", "--limit", "5", "--id", "1", "--id", "2",
+    ])
+    is Run(cmd2, m2) else {
+    fail("expected Run")
+  }
+  assert_eq(
+    h.request(cmd2, m2),
+    Ok(
+      @help.tagged(
+        "job",
+        [
+          ("name", Json::string("build")),
+          ("limit", Json::number(5.0)),
+          ("id", Json::array([Json::number(1.0), Json::number(2.0)])),
+          ("retries", Json::number(3.0)),
+        ],
+        verb="run",
+      ),
+    ),
+  )
+
+  // Invalid list element returns Err
+  guard h.parse(["job", "run", "--name", "build", "--id", "1", "--id", "bad"])
+    is Run(cmd3, m3) else {
+    fail("expected Run")
+  }
+  assert_eq(h.request(cmd3, m3), Err("`--id` is a whole number, not `bad`"))
+
+  // Invalid optional element returns Err
+  guard h.parse(["job", "run", "--name", "build", "--limit", "bad"])
+    is Run(cmd4, m4) else {
+    fail("expected Run")
+  }
+  assert_eq(h.request(cmd4, m4), Err("`--limit` is a whole number, not `bad`"))
+
+  // Missing required field with no default names command, verb, and option
+  guard h.parse(["job", "run"]) is Run(cmd5, m5) else { fail("expected Run") }
+  assert_eq(h.request(cmd5, m5), Err("`demo job run` takes `--name <NAME>`"))
+}
