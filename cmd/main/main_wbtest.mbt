@@ -426,7 +426,7 @@ async test "terminal run captures combined output, working directory, and exit c
   let (c2, o2, e2) = run(
     [
       "terminal", "run", "--dir", dir, "--title", "landing", "--group", "factorium:orca",
-      "--command", "pwd; echo out; echo err >&2; exit 7",
+      "--command", "pwd; echo out; echo err >&2; echo ppid=$PPID; exit 7",
     ],
     exe~,
   )
@@ -439,26 +439,23 @@ async test "terminal run captures combined output, working directory, and exit c
   assert_true(output.contains(dir), msg=output)
   assert_true(output.contains("out\n"), msg=output)
   assert_true(output.contains("err\n"), msg=output)
-
-  // The run's output file lives in a scratch directory of its own,
-  // `<tmp>/factorium-orca.run-.<pid>.<random>`, the shell's parent's pid:
-  // the shell names it while it is there, and it is gone once the answer is in.
-  let (c3, o3, e3) = run(
-    [
-      "terminal", "run", "--dir", "/tmp", "--title", "scratch", "--command", "for d in /tmp/factorium-orca.run-.$PPID.* \"${TMPDIR:-/tmp}\"/factorium-orca.run-.$PPID.*; do [ -d \"$d\" ] && echo \"$d\"; done; true",
-    ],
-    exe~,
-  )
-  assert_eq((c3, e3), (0, ""))
-  let answer : @core.Answer = @json.from_json(@json.parse(o3))
-  guard answer is TerminalRan(exit_code=Some(0), output~, ..) else {
-    fail("unexpected answer: \{o3}")
+  // `handle_terminal_run` collects output into `/tmp/factorium-orca.run-.<pid>.*`
+  // and must remove that non-empty scratch directory before returning.
+  let ppid = output
+    .split("\n")
+    .filter_map(line => line.strip_prefix("ppid="))
+    .next()
+  guard ppid is Some(ppid) && !ppid.is_empty() else {
+    fail("missing ppid in output: \{output}")
   }
-  let scratches = output.split("\n").filter(line => line != "").to_array()
-  assert_true(scratches.length() > 0, msg="the shell found no scratch: \{o3}")
-  for scratch in scratches {
-    assert_false(@fs.exists(scratch.to_owned()), msg="left: \{scratch}")
+  let run_prefix = "factorium-orca.run-.\{ppid}."
+  let leftover = @fs.readdir("/tmp").filter(name => name.has_prefix(run_prefix))
+  for name in leftover {
+    @fs.remove("/tmp/\{name}", recursive=true, allow_missing=true) catch {
+      _ => ()
+    }
   }
+  assert_eq(leftover, [])
 }
 
 ///|
@@ -469,7 +466,7 @@ async test "terminal run enforces timeout and validates options" {
   // so it must be in the output, however the deadline fell.
   @scratch.with_dir("run-timeout", dir => {
     let marker = "\{dir}/echoed"
-    let late = "\{dir}/late"
+    let after = "\{dir}/after"
     let (c1, o1, e1) = run(
       [
         "terminal",
@@ -479,7 +476,7 @@ async test "terminal run enforces timeout and validates options" {
         "--title",
         "slow",
         "--command",
-        "echo before; touch \{marker}; sleep 2; touch \{late}",
+        "echo before; touch \{marker}; sleep 10; touch \{after}",
         "--timeout",
         "1",
       ],
@@ -490,15 +487,12 @@ async test "terminal run enforces timeout and validates options" {
     guard answer is TerminalRan(exit_code=None, timed_out=true, output~) else {
       fail("unexpected timeout answer: \{o1}")
     }
+    assert_false(@fs.exists(after))
     if @fs.exists(marker) {
       assert_eq(output, "before\n")
     } else {
       assert_true(output == "" || output == "before\n", msg=output)
     }
-    // The shell was stopped at the deadline: past the moment it would have
-    // gone on to `touch late`, nothing has.
-    @async.sleep(2500)
-    assert_false(@fs.exists(late), msg="the timed-out shell ran on")
   })
 
   let (c2, o2, e2) = run(

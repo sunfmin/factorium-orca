@@ -1,0 +1,22 @@
+{
+  "tree": "dda4bdb6bda68640dfb86bde07a7f7b5761ba1d3+355044ecc9dd0a9e",
+  "picker": "codex:01a27730-22f0-7fd3-98c3-f4bf822e5526:default",
+  "author": "agy:b4d7dad5-bf09-56ce-b962-3c8c9274bc43:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:541:40: replace true with false in handle_terminal_run [m-93c00e8251672da1]",
+        "why": "Disabling recursive removal can leave the output file and its scratch directory behind while every assertion on the command response still passes.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/service.mbt:558:8: replace waited is None with false in handle_terminal_run [m-a55f0bb222ba87c4]",
+        "why": "Skipping explicit cancellation and the wait after it can still produce the expected timeout response and output because the test checks neither process shutdown nor elapsed time.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 12
+}
