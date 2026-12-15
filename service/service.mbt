@@ -519,14 +519,29 @@ async fn handle_terminal_list() -> @core.Answer {
 }
 
 ///|
+/// Runs `command` under `/bin/sh` in `dir`, its stdout and stderr together
+/// into a file of a fresh temporary directory. The answer's output is that
+/// file read once the shell has exited, or once `timeout` seconds have passed
+/// and it was told to stop: a write the shell made before then is already in
+/// the file, so the output is a settled state, not a race of a pipe's reader
+/// against the deadline (read from a pipe, `echo before; sleep 10` with a
+/// 1s or 3s timeout now and then answered without `before`). What a
+/// background child writes after that moment is not in it.
 async fn handle_terminal_run(
   dir : String,
   command : String,
   timeout : Int32,
 ) -> @core.Answer {
   let timeout_ms = if timeout > 2147483 { 2147483647 } else { timeout * 1000 }
-  let buf = @buffer.Buffer()
   let mut waited : Int32? = None
+  let mut output = b""
+  let scratch = @fs.tmpdir(prefix="factorium-orca.run-") catch {
+    err => return @core.Answer::backend("terminal run: \{err}")
+  }
+  defer (@fs.remove(scratch, recursive=true, allow_missing=true) catch {
+    _ => ()
+  })
+  let out_file = "\{scratch}/output"
   @async.with_task_group(group => {
     let child = @process.spawn(
       group,
@@ -534,38 +549,24 @@ async fn handle_terminal_run(
       ["-c", command],
       cwd=dir,
       stdin=Empty,
-      stdout=Collect,
+      stdout=ToFile(out_file),
       stderr=DuplicateStdout,
       cancel_handler=@process.graceful_cancel(timeout=2000),
       accepted_exit_code=_ => true,
     )
-    let reader = group.spawn(no_wait=true, allow_failure=true, () => {
-      defer child.stdout.close()
-      while child.stdout.read() is Some(chunk) {
-        buf.write_bytesview(chunk)
-      }
-    })
     waited = @async.with_timeout_opt(timeout_ms, () => child.wait())
-    let drain_ms = if waited is None {
+    if waited is None {
       child.cancel()
       ignore(child.wait() catch { _ => 0 })
-      200
-    } else {
-      2000
     }
-    ignore(
-      @async.with_timeout_opt(drain_ms, () => reader.wait()) catch {
-        _ => None
-      },
-    )
-    reader.cancel()
+    output = @fs.read_binary(out_file)
   }) catch {
     err => return @core.Answer::backend("terminal run: \{err}")
   }
   @core.Answer::TerminalRan(
     exit_code=waited.filter(code => code >= 0),
     timed_out=waited is None,
-    output=@utf8.decode_lossy(buf.to_bytes()),
+    output=@utf8.decode_lossy(output),
   )
 }
 
