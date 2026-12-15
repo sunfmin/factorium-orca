@@ -1,0 +1,22 @@
+{
+  "tree": "dda4bdb6bda68640dfb86bde07a7f7b5761ba1d3+1a658f10360977af",
+  "picker": "codex:01a2773a-39c5-7520-8304-3577bee33845:default",
+  "author": "claude-code:2d89964c-02cc-5a4b-a777-666a671fd5ab:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:541:40: replace true with false in handle_terminal_run [m-93c00e8251672da1]",
+        "why": "The test checks the returned output, so a swallowed cleanup error could leave the nonempty scratch directory behind undetected.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/service.mbt:558:8: replace waited is None with false in handle_terminal_run [m-a55f0bb222ba87c4]",
+        "why": "The timeout flag and captured output can still match even if the shell is allowed to finish its ten-second sleep, since the test checks neither elapsed time nor shell termination.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 12
+}
