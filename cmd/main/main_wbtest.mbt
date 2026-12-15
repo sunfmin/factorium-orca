@@ -426,7 +426,7 @@ async test "terminal run captures combined output, working directory, and exit c
   let (c2, o2, e2) = run(
     [
       "terminal", "run", "--dir", dir, "--title", "landing", "--group", "factorium:orca",
-      "--command", "pwd; echo out; echo err >&2; exit 7",
+      "--command", "pwd; echo out; echo err >&2; echo ppid=$PPID; exit 7",
     ],
     exe~,
   )
@@ -439,6 +439,23 @@ async test "terminal run captures combined output, working directory, and exit c
   assert_true(output.contains(dir), msg=output)
   assert_true(output.contains("out\n"), msg=output)
   assert_true(output.contains("err\n"), msg=output)
+  // `handle_terminal_run` collects output into `/tmp/factorium-orca.run-.<pid>.*`
+  // and must remove that non-empty scratch directory before returning.
+  let ppid = output
+    .split("\n")
+    .filter_map(line => line.strip_prefix("ppid="))
+    .next()
+  guard ppid is Some(ppid) && !ppid.is_empty() else {
+    fail("missing ppid in output: \{output}")
+  }
+  let run_prefix = "factorium-orca.run-.\{ppid}."
+  let leftover = @fs.readdir("/tmp").filter(name => name.has_prefix(run_prefix))
+  for name in leftover {
+    @fs.remove("/tmp/\{name}", recursive=true, allow_missing=true) catch {
+      _ => ()
+    }
+  }
+  assert_eq(leftover, [])
 }
 
 ///|
@@ -449,6 +466,7 @@ async test "terminal run enforces timeout and validates options" {
   // so it must be in the output, however the deadline fell.
   @scratch.with_dir("run-timeout", dir => {
     let marker = "\{dir}/echoed"
+    let after = "\{dir}/after"
     let (c1, o1, e1) = run(
       [
         "terminal",
@@ -458,7 +476,7 @@ async test "terminal run enforces timeout and validates options" {
         "--title",
         "slow",
         "--command",
-        "echo before; touch \{marker}; sleep 10",
+        "echo before; touch \{marker}; sleep 10; touch \{after}",
         "--timeout",
         "1",
       ],
@@ -469,6 +487,7 @@ async test "terminal run enforces timeout and validates options" {
     guard answer is TerminalRan(exit_code=None, timed_out=true, output~) else {
       fail("unexpected timeout answer: \{o1}")
     }
+    assert_false(@fs.exists(after))
     if @fs.exists(marker) {
       assert_eq(output, "before\n")
     } else {
