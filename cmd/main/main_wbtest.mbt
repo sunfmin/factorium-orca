@@ -444,19 +444,37 @@ async test "terminal run captures combined output, working directory, and exit c
 ///|
 async test "terminal run enforces timeout and validates options" {
   let exe = binary()
-  let (c1, o1, e1) = run(
-    [
-      "terminal", "run", "--dir", "/tmp", "--title", "slow", "--command", "echo before; sleep 10",
-      "--timeout", "1",
-    ],
-    exe~,
-  )
-  assert_eq((c1, e1), (0, ""))
-  let answer : @core.Answer = @json.from_json(@json.parse(o1))
-  guard answer is TerminalRan(exit_code=None, timed_out=true, output~) else {
-    fail("unexpected timeout answer: \{o1}")
-  }
-  assert_true(output.contains("before\n"), msg=output)
+  // The shell touches `marker` only after `echo` has written: a marker there
+  // once the answer is in proves the write came before the shell was stopped,
+  // so it must be in the output, however the deadline fell.
+  @scratch.with_dir("run-timeout", dir => {
+    let marker = "\{dir}/echoed"
+    let (c1, o1, e1) = run(
+      [
+        "terminal",
+        "run",
+        "--dir",
+        "/tmp",
+        "--title",
+        "slow",
+        "--command",
+        "echo before; touch \{marker}; sleep 10",
+        "--timeout",
+        "1",
+      ],
+      exe~,
+    )
+    assert_eq((c1, e1), (0, ""))
+    let answer : @core.Answer = @json.from_json(@json.parse(o1))
+    guard answer is TerminalRan(exit_code=None, timed_out=true, output~) else {
+      fail("unexpected timeout answer: \{o1}")
+    }
+    if @fs.exists(marker) {
+      assert_eq(output, "before\n")
+    } else {
+      assert_true(output == "" || output == "before\n", msg=output)
+    }
+  })
 
   let (c2, o2, e2) = run(
     [

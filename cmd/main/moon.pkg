@@ -9,6 +9,7 @@ import {
 }
 
 import {
+  "factorium-orca/scratch",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
