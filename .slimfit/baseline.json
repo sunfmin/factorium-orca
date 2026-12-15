@@ -1,13 +1,13 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 2676,
-      "test_lines": 1475,
+      "prod_lines": 2669,
+      "test_lines": 1507,
       "tests": 41,
       "failures": 0,
       "test_seconds": 0.767,
       "covered_lines": 621,
-      "uncovered_lines": 432
+      "uncovered_lines": 428
     }
   },
   "loosened": [],
@@ -41,14 +41,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/service.mbt",
-      "start": 15,
-      "end": 622,
-      "hash": "46e67ad8dddb06d4",
-      "reason": "run through the built program by cmd/main's tests 'worktree and terminal commands round-trip against fake orca', 'worktree list returns identity and worktree remove removes by identity', 'doctor answers empty findings when orca runs, exit 0', 'terminal run captures combined output, working directory, and exit code', 'terminal run enforces timeout and validates options' and 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the binary's JSON answer against a fake orca"
-    },
-    {
-      "suite": "moonbit",
       "file": "cmd/main/main.mbt",
       "start": 200,
       "end": 468,
@@ -56,10 +48,24 @@
       "reason": "run through the built program by cmd/main's tests '--help answers the manual's index', 'a command there is not is refused: usage, exit 2', 'worktree and terminal commands round-trip against fake orca', 'terminal run enforces timeout and validates options' and 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the binary's JSON answer and exit code for what main's parse_worktree/parse_terminal and finish decide"
     }
   ],
+  "kept_mutants": [
+    {
+      "suite": "moonbit",
+      "mutant": "service/service.mbt: replace waited is None with true in handle_terminal_run [m-70623ca5576e8087]",
+      "hash": "f7e9842176c622b2",
+      "reason": "when waited is Some, child.wait() already completed so child.cancel() is a no-op on the finished coroutine and ignore(child.wait() catch { _ => 0 }) discards the resolved exit code; no input distinguishes them"
+    },
+    {
+      "suite": "moonbit",
+      "mutant": "service/service.mbt: replace true with false in handle_terminal_run [m-7ffeb27b41792d15]",
+      "hash": "f7e9842176c622b2",
+      "reason": "inside catch { _ => () }, any NotFound error raised by allow_missing=false is caught and ignored, so no input distinguishes allow_missing=true from allow_missing=false"
+    }
+  ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 432,
-      "test_seconds": 1.011
+      "uncovered_lines": 428,
+      "test_seconds": 1.026
     }
   }
 }

@@ -1,0 +1,17 @@
+{
+  "tip": "dda4bdb6bda68640dfb86bde07a7f7b5761ba1d3",
+  "from": "d36e81ebd39ceeb09488fc9e81c37c9aa7d94e75",
+  "pool": 2,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/service.mbt:558:8: replace waited is None with true in handle_terminal_run [m-70623ca5576e8087]",
+        "outcome": "survived"
+      },
+      {
+        "name": "service/service.mbt:541:60: replace true with false in handle_terminal_run [m-7ffeb27b41792d15]",
+        "outcome": "survived"
+      }
+    ]
+  }
+}
