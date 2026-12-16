@@ -1,0 +1,34 @@
+{
+  "tip": "efc40632f43e5b14b8772ba9007321744b9a47d8",
+  "from": "d817ebdee6748e6f6b883341745994624b2b4044",
+  "pool": 11,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "help/request.mbt:281:295: replace + with - in Help::request_source [m-aee7dc13c0a56c74]",
+        "outcome": "unviable",
+        "at": "281:295"
+      },
+      {
+        "name": "help/request.mbt:282:245: replace + with - in Help::request_source [m-b9553d8072ebcfe1]",
+        "outcome": "unviable",
+        "at": "282:245"
+      },
+      {
+        "name": "help/request.mbt:277:8: replace verbed with false in Help::request_source [m-47feb31b88d61132]",
+        "outcome": "survived",
+        "at": "277:8"
+      },
+      {
+        "name": "scratch/scratch.mbt:68:15: replace @fs.exists(\"/bin/rm\") with false in remove [m-0294d29d7d580543]",
+        "outcome": "killed",
+        "at": "68:15"
+      },
+      {
+        "name": "help/request.mbt:264:8: replace verbed with true in Help::request_source [m-45b9b375a87060fb]",
+        "outcome": "survived",
+        "at": "264:8"
+      }
+    ]
+  }
+}

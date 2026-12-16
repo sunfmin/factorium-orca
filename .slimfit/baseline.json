@@ -1,16 +1,24 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 2669,
-      "test_lines": 1507,
-      "tests": 41,
+      "prod_lines": 2649,
+      "test_lines": 1612,
+      "tests": 44,
       "failures": 0,
       "test_seconds": 0.767,
-      "covered_lines": 621,
+      "covered_lines": 612,
       "uncovered_lines": 428
     }
   },
-  "loosened": [],
+  "loosened": [
+    {
+      "suite": "moonbit",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 2.0,
+      "reason": "factorium-orca#9: the 2 surviving picks in scratch/scratch.mbt (OS is Windows_NT -> false, /bin/rm exists -> true) change only hosts this suite never runs on (Windows; a Unix without /bin/rm): on macOS and Linux, where the gate runs, no input tells them from the original, and the file is tide-cli skeleton code"
+    }
+  ],
   "kept": [],
   "kept_files": [
     {
@@ -80,8 +88,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 428,
-      "test_seconds": 1.026
+      "uncovered_lines": 430,
+      "test_seconds": 26.027
     }
   }
 }

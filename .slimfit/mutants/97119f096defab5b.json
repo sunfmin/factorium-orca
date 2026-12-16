@@ -1,0 +1,40 @@
+{
+  "tree": "efc40632f43e5b14b8772ba9007321744b9a47d8+360ac3e38f715050",
+  "picker": "codex:01a28089-e74b-7f30-baec-e8fb5679e810:default",
+  "author": "claude-code:bc20bf0f-b471-5040-9daf-4c1cdbbd90dd:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:36:6: replace @env.get_env_var(\"OS\") is Some(\"Windows_NT\") with false in dir [m-b59faea5a52be954]",
+        "why": "On Unix this behaves identically, so catching it requires exercising the Windows temporary-directory branch.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "scratch/scratch.mbt:50:31: replace true with false in dir [m-108ed2a1558927ad]",
+        "why": "The scratch tests use successful directory creation, leaving room for a mutant that lets the process runner intercept a failed shell exit before the scratch-specific diagnostic.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "scratch/scratch.mbt:68:15: replace @fs.exists(\"/bin/rm\") with true in remove [m-954030951e97f356]",
+        "why": "The empty-PATH test exercises the absolute rm path, so it can pass even if the fallback for hosts without /bin/rm is lost.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/request.mbt:87:6: replace verbs.is_empty() with true in cases_of [m-8c137007256bf4c0]",
+        "why": "This preserves verb-free commands while silently collapsing commands with request verbs to a single case, which tests using checked-in generated code could miss.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "help/request.mbt:277:8: replace verbed with true in Help::request_source [m-4fa20c93c43e1a95]",
+        "why": "A command without request verbs emits a stray closing brace at the boundary between generated sections, which fragment assertions could overlook.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 76
+}

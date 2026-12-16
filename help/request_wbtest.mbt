@@ -173,3 +173,32 @@ test "check reports duplicate field when common and verb-scoped keys collide" {
     Some(["`--alias <alias>` of `demo worktree`: a second field `name`"]),
   )
 }
+
+///|
+/// A command without verbs opens no verb enum and closes none; a command
+/// with verbs closes its own, before the `ToJson` that follows.
+test "request_source declares a verb enum, opened and closed, only for a command with verbs" {
+  let src = req_help().request_source(rewrite="demo gen")
+  let declared =
+    #|pub(all) enum Request {
+    #|  /// `status`, as `--help` says.
+    #|  Status(name~ : String, verbose~ : Bool)
+    #|  /// `worktree`, as `--help` says.
+    #|  Worktree(WorktreeVerb, quiet~ : Bool)
+    #|}
+    #|
+    #|///|
+    #|/// The verbs of `worktree`.
+    #|#derive(Eq, Debug)
+    #|pub(all) enum WorktreeVerb {
+    #|  /// `worktree create`: Creates one.
+    #|  Create(path~ : String)
+    #|  /// `worktree list`: Lists all.
+    #|  List
+    #|}
+    #|
+    #|///|
+    #|/// The request as JSON
+  assert_true(src.contains(declared), msg=src)
+  assert_true(!src.contains("StatusVerb"), msg=src)
+}
