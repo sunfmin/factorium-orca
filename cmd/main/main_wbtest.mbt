@@ -25,7 +25,26 @@ async fn binary() -> String {
 }
 
 ///|
+/// Removes any `/tmp/factorium-orca.run-.<pid>.*` left by `pid` and returns
+/// their names.
+async fn reap_run_scratch(pid : Int32) -> Array[String] {
+  let run_prefix = "factorium-orca.run-.\{pid}."
+  let leftover = (@fs.readdir("/tmp") catch { _ => [] }).filter(name => {
+    name.has_prefix(run_prefix)
+  })
+  for name in leftover {
+    @fs.remove("/tmp/\{name}", recursive=true, allow_missing=true) catch {
+      _ => ()
+    }
+  }
+  leftover
+}
+
+///|
 /// What the real binary answers `args`: its exit code, stdout and stderr.
+/// Reaps and fails on any `factorium-orca.run-.<pid>.*` scratch directory the
+/// child process left in `/tmp` (for instance under a mutant that breaks
+/// `handle_terminal_run`'s cleanup).
 async fn run(
   args : Array[String],
   exe? : String,
@@ -35,16 +54,43 @@ async fn run(
     Some(exe) => exe
     None => binary()
   }
-  let ran = @process.run(
-    exe,
-    args,
-    extra_env~,
-    stdin=Empty,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  (ran.exit_code, ran.stdout_text(), ran.stderr_text())
+  let mut pid : Int32 = 0
+  let mut exit_code : Int32 = 0
+  let mut out = ""
+  let mut err = ""
+  defer @async.protect_from_cancel(() => {
+    if pid > 0 {
+      ignore(reap_run_scratch(pid))
+    }
+  })
+  @async.with_task_group(group => {
+    let child = @process.spawn(
+      group,
+      exe,
+      args,
+      extra_env~,
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    pid = child.pid
+    let out_task = group.spawn(() => {
+      defer child.stdout.close()
+      child.stdout.text.read_all()
+    })
+    let err_task = group.spawn(() => {
+      defer child.stderr.close()
+      child.stderr.text.read_all()
+    })
+    exit_code = child.wait()
+    out = out_task.wait()
+    err = err_task.wait()
+  })
+  if pid > 0 {
+    assert_eq(reap_run_scratch(pid), [])
+  }
+  (exit_code, out, err)
 }
 
 ///|
@@ -60,324 +106,332 @@ async fn git_init(dir : String) -> Unit {
 }
 
 ///|
-/// Writes an executable fake `orca` script in a temp directory and returns
-/// (dir, script_path, wt_dir).
-async fn fake_orca(tag : String) -> (String, String, String) {
-  let dir = "/tmp/factorium-orca-test-\{tag}-\{@async.now()}"
-  let wt = "\{dir}/wt-1"
-  @fs.mkdir(wt, recursive=true, allow_existing=true)
-  git_init(wt)
-  let script = "\{dir}/fake-orca.sh"
-  let body =
-    $|#!/bin/sh
-    $|case "$1 $2" in
-    $|  "--version "*)
-    $|    echo "orca 1.0.0-fake"
-    $|    exit 0
-    $|    ;;
-    $|  "repo show")
-    $|    echo '{"ok":true,"result":{"repo":{"id":"r1"}}}'
-    $|    ;;
-    $|  "worktree create")
-    $|    echo '{"ok":true,"result":{"worktree":{"path":"\{wt}"}}}'
-    $|    ;;
-    $|  "worktree list")
-    $|    echo '{"ok":true,"result":{"worktrees":[{"id":"r1::\{wt}","path":"\{wt}","displayName":"web#1","comment":"test"},{"path":"\{dir}/wt-no-id","displayName":"web#2","comment":"fallback"}],"truncated":false,"totalCount":2}}'
-    $|    ;;
-    $|  "worktree set")
-    $|    echo '{"ok":true,"result":{}}'
-    $|    ;;
-    $|  "worktree rm")
-    $|    echo "$*" >> "\{dir}/rm.log"
-    $|    case "$*" in
-    $|      *fail-id*|*missing-path*|*fail-existing*)
-    $|        echo '{"ok":false,"error":{"code":"selector_not_found","message":"not found"}}'
-    $|        exit 1
-    $|        ;;
-    $|      *)
-    $|        echo '{"ok":true,"result":{}}'
-    $|        ;;
-    $|    esac
-    $|    ;;
-    $|  "terminal create")
-    $|    echo '{"ok":true,"result":{"terminal":{"handle":"term-1"}}}'
-    $|    ;;
-    $|  "terminal wait")
-    $|    echo '{"ok":true,"result":{}}'
-    $|    ;;
-    $|  "terminal send")
-    $|    echo '{"ok":true,"result":{"send":{"prompt":{"stages":["turn_started"]}}}}'
-    $|    ;;
-    $|  "terminal read")
-    $|    case "$*" in
-    $|      *stale*)
-    $|        echo '{"ok":false,"error":{"code":"terminal_handle_stale","message":"stale"}}'
-    $|        exit 1
-    $|        ;;
-    $|      *exited*)
-    $|        echo '{"ok":true,"result":{"terminal":{"status":"exited","tail":[]}}}'
-    $|        ;;
-    $|      *)
-    $|        echo '{"ok":true,"result":{"terminal":{"status":"running","tail":["line1","line2"]}}}'
-    $|        ;;
-    $|    esac
-    $|    ;;
-    $|  "terminal list")
-    $|    echo '{"ok":true,"result":{"terminals":[{"handle":"term-1","title":"web#1"}]}}'
-    $|    ;;
-    $|  "terminal close")
-    $|    echo '{"ok":true,"result":{}}'
-    $|    ;;
-    $|  *)
-    $|    echo '{"ok":false,"error":{"code":"unknown","message":"unexpected"}}'
-    $|    exit 1
-    $|    ;;
-    $|esac
-    $|
-  @fs.write_text(script, body, create_mode=CreateOrTruncate, permission=0o755)
-  (dir, script, wt)
+/// Runs `body` with an executable fake `orca` script in a scratch directory
+/// removed when `body` returns, raises or is cancelled, passing
+/// `(dir, script_path, wt_dir)`.
+async fn[T] with_fake_orca(
+  tag : String,
+  body : async (String, String, String) -> T,
+) -> T {
+  @scratch.with_dir("test-\{tag}", async fn(dir) {
+    let wt = "\{dir}/wt-1"
+    @fs.mkdir(wt, recursive=true, allow_existing=true)
+    git_init(wt)
+    let script = "\{dir}/fake-orca.sh"
+    let fake_script =
+      $|#!/bin/sh
+      $|case "$1 $2" in
+      $|  "--version "*)
+      $|    echo "orca 1.0.0-fake"
+      $|    exit 0
+      $|    ;;
+      $|  "repo show")
+      $|    echo '{"ok":true,"result":{"repo":{"id":"r1"}}}'
+      $|    ;;
+      $|  "worktree create")
+      $|    echo '{"ok":true,"result":{"worktree":{"path":"\{wt}"}}}'
+      $|    ;;
+      $|  "worktree list")
+      $|    echo '{"ok":true,"result":{"worktrees":[{"id":"r1::\{wt}","path":"\{wt}","displayName":"web#1","comment":"test"},{"path":"\{dir}/wt-no-id","displayName":"web#2","comment":"fallback"}],"truncated":false,"totalCount":2}}'
+      $|    ;;
+      $|  "worktree set")
+      $|    echo '{"ok":true,"result":{}}'
+      $|    ;;
+      $|  "worktree rm")
+      $|    echo "$*" >> "\{dir}/rm.log"
+      $|    case "$*" in
+      $|      *fail-id*|*missing-path*|*fail-existing*)
+      $|        echo '{"ok":false,"error":{"code":"selector_not_found","message":"not found"}}'
+      $|        exit 1
+      $|        ;;
+      $|      *)
+      $|        echo '{"ok":true,"result":{}}'
+      $|        ;;
+      $|    esac
+      $|    ;;
+      $|  "terminal create")
+      $|    echo '{"ok":true,"result":{"terminal":{"handle":"term-1"}}}'
+      $|    ;;
+      $|  "terminal wait")
+      $|    echo '{"ok":true,"result":{}}'
+      $|    ;;
+      $|  "terminal send")
+      $|    echo '{"ok":true,"result":{"send":{"prompt":{"stages":["turn_started"]}}}}'
+      $|    ;;
+      $|  "terminal read")
+      $|    case "$*" in
+      $|      *stale*)
+      $|        echo '{"ok":false,"error":{"code":"terminal_handle_stale","message":"stale"}}'
+      $|        exit 1
+      $|        ;;
+      $|      *exited*)
+      $|        echo '{"ok":true,"result":{"terminal":{"status":"exited","tail":[]}}}'
+      $|        ;;
+      $|      *)
+      $|        echo '{"ok":true,"result":{"terminal":{"status":"running","tail":["line1","line2"]}}}'
+      $|        ;;
+      $|    esac
+      $|    ;;
+      $|  "terminal list")
+      $|    echo '{"ok":true,"result":{"terminals":[{"handle":"term-1","title":"web#1"}]}}'
+      $|    ;;
+      $|  "terminal close")
+      $|    echo '{"ok":true,"result":{}}'
+      $|    ;;
+      $|  *)
+      $|    echo '{"ok":false,"error":{"code":"unknown","message":"unexpected"}}'
+      $|    exit 1
+      $|    ;;
+      $|esac
+      $|
+    @fs.write_text(
+      script,
+      fake_script,
+      create_mode=CreateOrTruncate,
+      permission=0o755,
+    )
+    body(dir, script, wt)
+  })
 }
 
 ///|
 async test "doctor answers empty findings when orca runs, exit 0" {
-  let (dir, script, _) = fake_orca("doctor")
-  let (code, out, err) = run(["doctor"], extra_env={
-    "FACTORIUM_ORCA_BIN": script,
+  with_fake_orca("doctor", async fn(_, script, _) {
+    let (code, out, err) = run(["doctor"], extra_env={
+      "FACTORIUM_ORCA_BIN": script,
+    })
+    assert_eq((code, err), (0, ""))
+    assert_eq(@json.parse(out), { "findings": [] })
   })
-  @fs.remove(dir, recursive=true, allow_missing=true)
-  assert_eq((code, err), (0, ""))
-  assert_eq(@json.parse(out), { "findings": [] })
 }
 
 ///|
 async test "worktree and terminal commands round-trip against fake orca" {
   let exe = binary()
-  let (dir, script, wt) = fake_orca("full")
-  let env = { "FACTORIUM_ORCA_BIN": script }
+  with_fake_orca("full", async fn(dir, script, wt) {
+    let env = { "FACTORIUM_ORCA_BIN": script }
 
-  let (c1, o1, _) = run(
-    [
-      "worktree", "create", "--repo", dir, "--name", "web#1", "--branch", "b1", "--rev",
-      "HEAD", "--comment", "test",
-    ],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c1, 0)
-  assert_eq(@json.parse(o1), { "path": ToJson::to_json(wt) })
+    let (c1, o1, _) = run(
+      [
+        "worktree", "create", "--repo", dir, "--name", "web#1", "--branch", "b1",
+        "--rev", "HEAD", "--comment", "test",
+      ],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c1, 0)
+    assert_eq(@json.parse(o1), { "path": ToJson::to_json(wt) })
 
-  let (c2, o2, _) = run(["worktree", "list"], exe~, extra_env=env)
-  assert_eq(c2, 0)
-  assert_eq(@json.parse(o2), {
-    "worktrees": [
-      {
-        "identity": ToJson::to_json("r1::\{wt}"),
-        "path": ToJson::to_json(wt),
-        "name": "web#1",
-        "comment": "test",
-      },
-      {
-        "identity": ToJson::to_json("\{dir}/wt-no-id"),
-        "path": ToJson::to_json("\{dir}/wt-no-id"),
-        "name": "web#2",
-        "comment": "fallback",
-      },
-    ],
+    let (c2, o2, _) = run(["worktree", "list"], exe~, extra_env=env)
+    assert_eq(c2, 0)
+    assert_eq(@json.parse(o2), {
+      "worktrees": [
+        {
+          "identity": ToJson::to_json("r1::\{wt}"),
+          "path": ToJson::to_json(wt),
+          "name": "web#1",
+          "comment": "test",
+        },
+        {
+          "identity": ToJson::to_json("\{dir}/wt-no-id"),
+          "path": ToJson::to_json("\{dir}/wt-no-id"),
+          "name": "web#2",
+          "comment": "fallback",
+        },
+      ],
+    })
+
+    let (c3, o3, _) = run(
+      ["worktree", "set", "--path", wt, "--name", "web#2", "--comment", "upd"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c3, 0)
+    assert_eq(@json.parse(o3), { "ok": true })
+
+    let (c4, o4, _) = run(
+      ["worktree", "clear", "--path", wt],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c4, 0)
+    assert_eq(@json.parse(o4), { "ok": true })
+
+    let (c5, o5, _) = run(
+      [
+        "terminal", "open", "--dir", wt, "--title", "web#1", "--command", "claude",
+        "--group", "factorium:web",
+      ],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c5, 0)
+    assert_eq(@json.parse(o5), { "handle": "term-1" })
+
+    let (c6, o6, _) = run(
+      ["terminal", "ready", "--handle", "term-1"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c6, 0)
+    assert_eq(@json.parse(o6), { "ok": true })
+
+    let (c7, o7, _) = run(
+      ["terminal", "send", "--handle", "term-1", "--text", "hi"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c7, 0)
+    assert_eq(@json.parse(o7), { "ok": true })
+
+    let (c8, o8, _) = run(
+      ["terminal", "press", "--handle", "term-1", "--key", "\u{03}"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c8, 0)
+    assert_eq(@json.parse(o8), { "ok": true })
+
+    let (c9, o9, _) = run(
+      ["terminal", "deliver", "--handle", "term-1", "--text", "go"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c9, 0)
+    assert_eq(@json.parse(o9), { "delivery": "submitted" })
+
+    let (c10, o10, _) = run(
+      ["terminal", "screen", "--handle", "term-1"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c10, 0)
+    assert_eq(@json.parse(o10), {
+      "status": "running",
+      "lines": ["line1", "line2"],
+    })
+
+    let (c11, o11, _) = run(
+      ["terminal", "screen", "--handle", "stale-1"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c11, 0)
+    assert_eq(@json.parse(o11), { "status": "exited" })
+
+    let (c12, o12, _) = run(["terminal", "list"], exe~, extra_env=env)
+    assert_eq(c12, 0)
+    assert_eq(@json.parse(o12), {
+      "terminals": [{ "handle": "term-1", "title": "web#1" }],
+    })
+
+    let (c13, o13, _) = run(
+      ["terminal", "close", "--handle", "term-1"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c13, 0)
+    assert_eq(@json.parse(o13), { "ok": true })
+
+    let (c14, o14, _) = run(
+      ["worktree", "remove", "--path", wt],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c14, 0)
+    assert_eq(@json.parse(o14), { "ok": true })
+    let rm_log = @fs.read_text("\{dir}/rm.log")
+    assert_eq(rm_log, "worktree rm --worktree path:\{wt} --force --json\n")
   })
-
-  let (c3, o3, _) = run(
-    ["worktree", "set", "--path", wt, "--name", "web#2", "--comment", "upd"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c3, 0)
-  assert_eq(@json.parse(o3), { "ok": true })
-
-  let (c4, o4, _) = run(
-    ["worktree", "clear", "--path", wt],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c4, 0)
-  assert_eq(@json.parse(o4), { "ok": true })
-
-  let (c5, o5, _) = run(
-    [
-      "terminal", "open", "--dir", wt, "--title", "web#1", "--command", "claude",
-      "--group", "factorium:web",
-    ],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c5, 0)
-  assert_eq(@json.parse(o5), { "handle": "term-1" })
-
-  let (c6, o6, _) = run(
-    ["terminal", "ready", "--handle", "term-1"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c6, 0)
-  assert_eq(@json.parse(o6), { "ok": true })
-
-  let (c7, o7, _) = run(
-    ["terminal", "send", "--handle", "term-1", "--text", "hi"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c7, 0)
-  assert_eq(@json.parse(o7), { "ok": true })
-
-  let (c8, o8, _) = run(
-    ["terminal", "press", "--handle", "term-1", "--key", "\u{03}"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c8, 0)
-  assert_eq(@json.parse(o8), { "ok": true })
-
-  let (c9, o9, _) = run(
-    ["terminal", "deliver", "--handle", "term-1", "--text", "go"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c9, 0)
-  assert_eq(@json.parse(o9), { "delivery": "submitted" })
-
-  let (c10, o10, _) = run(
-    ["terminal", "screen", "--handle", "term-1"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c10, 0)
-  assert_eq(@json.parse(o10), {
-    "status": "running",
-    "lines": ["line1", "line2"],
-  })
-
-  let (c11, o11, _) = run(
-    ["terminal", "screen", "--handle", "stale-1"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c11, 0)
-  assert_eq(@json.parse(o11), { "status": "exited" })
-
-  let (c12, o12, _) = run(["terminal", "list"], exe~, extra_env=env)
-  assert_eq(c12, 0)
-  assert_eq(@json.parse(o12), {
-    "terminals": [{ "handle": "term-1", "title": "web#1" }],
-  })
-
-  let (c13, o13, _) = run(
-    ["terminal", "close", "--handle", "term-1"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c13, 0)
-  assert_eq(@json.parse(o13), { "ok": true })
-
-  let (c14, o14, _) = run(
-    ["worktree", "remove", "--path", wt],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c14, 0)
-  assert_eq(@json.parse(o14), { "ok": true })
-  let rm_log = @fs.read_text("\{dir}/rm.log")
-  assert_eq(rm_log, "worktree rm --worktree path:\{wt} --force --json\n")
-
-  @fs.remove(dir, recursive=true, allow_missing=true)
 }
 
 ///|
 async test "worktree list returns identity and worktree remove removes by identity" {
   let exe = binary()
-  let (dir, script, wt) = fake_orca("identity")
-  let env = { "FACTORIUM_ORCA_BIN": script }
-  let identity = "r1::\{wt}"
+  with_fake_orca("identity", async fn(dir, script, wt) {
+    let env = { "FACTORIUM_ORCA_BIN": script }
+    let identity = "r1::\{wt}"
 
-  let (c1, o1, _) = run(["worktree", "list"], exe~, extra_env=env)
-  assert_eq(c1, 0)
-  let listed : @core.Answer = @json.from_json(@json.parse(o1))
-  assert_eq(
-    listed,
-    Worktrees(worktrees=[
-      { identity, path: wt, name: "web#1", comment: "test", },
-      {
-        identity: "\{dir}/wt-no-id",
-        path: "\{dir}/wt-no-id",
-        name: "web#2",
-        comment: "fallback",
-      },
-    ]),
-  )
+    let (c1, o1, _) = run(["worktree", "list"], exe~, extra_env=env)
+    assert_eq(c1, 0)
+    let listed : @core.Answer = @json.from_json(@json.parse(o1))
+    assert_eq(
+      listed,
+      Worktrees(worktrees=[
+        { identity, path: wt, name: "web#1", comment: "test", },
+        {
+          identity: "\{dir}/wt-no-id",
+          path: "\{dir}/wt-no-id",
+          name: "web#2",
+          comment: "fallback",
+        },
+      ]),
+    )
 
-  let (c2, o2, _) = run(
-    ["worktree", "remove", "--path", identity],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c2, 0)
-  assert_eq(@json.parse(o2), { "ok": true })
+    let (c2, o2, _) = run(
+      ["worktree", "remove", "--path", identity],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c2, 0)
+    assert_eq(@json.parse(o2), { "ok": true })
 
-  let (c3, o3, _) = run(
-    ["worktree", "remove", "--path", "fail-id"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c3, 1)
-  let refused : @core.Answer = @json.from_json(@json.parse(o3))
-  guard refused is Refused(faults~, ..) &&
-    faults.length() == 1 &&
-    faults[0].code == Backend else {
-    fail("expected backend refusal when removing by identity fails: \{o3}")
-  }
+    let (c3, o3, _) = run(
+      ["worktree", "remove", "--path", "fail-id"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c3, 1)
+    let refused : @core.Answer = @json.from_json(@json.parse(o3))
+    guard refused is Refused(faults~, ..) &&
+      faults.length() == 1 &&
+      faults[0].code == Backend else {
+      fail("expected backend refusal when removing by identity fails: \{o3}")
+    }
 
-  let (c4, o4, _) = run(
-    ["worktree", "remove", "--path", "\{dir}/missing-path"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c4, 0)
-  assert_eq(@json.parse(o4), { "ok": true })
+    let (c4, o4, _) = run(
+      ["worktree", "remove", "--path", "\{dir}/missing-path"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c4, 0)
+    assert_eq(@json.parse(o4), { "ok": true })
 
-  let existing_fail = "\{dir}/fail-existing"
-  @fs.mkdir(existing_fail, recursive=true, allow_existing=true)
-  git_init(existing_fail)
-  let (c5, o5, _) = run(
-    ["worktree", "remove", "--path", existing_fail],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c5, 1)
-  let refused_existing : @core.Answer = @json.from_json(@json.parse(o5))
-  guard refused_existing is Refused(faults~, ..) &&
-    faults.length() == 1 &&
-    faults[0].code == Backend else {
-    fail("expected backend refusal when existing path fails to remove: \{o5}")
-  }
+    let existing_fail = "\{dir}/fail-existing"
+    @fs.mkdir(existing_fail, recursive=true, allow_existing=true)
+    git_init(existing_fail)
+    let (c5, o5, _) = run(
+      ["worktree", "remove", "--path", existing_fail],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c5, 1)
+    let refused_existing : @core.Answer = @json.from_json(@json.parse(o5))
+    guard refused_existing is Refused(faults~, ..) &&
+      faults.length() == 1 &&
+      faults[0].code == Backend else {
+      fail("expected backend refusal when existing path fails to remove: \{o5}")
+    }
 
-  let unstatable_path = "\{script}/missing-path"
-  let (c6, o6, _) = run(
-    ["worktree", "remove", "--path", unstatable_path],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq(c6, 0)
-  assert_eq(@json.parse(o6), { "ok": true })
+    let unstatable_path = "\{script}/missing-path"
+    let (c6, o6, _) = run(
+      ["worktree", "remove", "--path", unstatable_path],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq(c6, 0)
+    assert_eq(@json.parse(o6), { "ok": true })
 
-  let rm_log = @fs.read_text("\{dir}/rm.log")
-  assert_eq(
-    rm_log,
-    "worktree rm --worktree \{identity} --force --json\n" +
-    "worktree rm --worktree fail-id --force --json\n" +
-    "worktree rm --worktree path:\{dir}/missing-path --force --json\n" +
-    "worktree rm --worktree path:\{existing_fail} --force --json\n" +
-    "worktree rm --worktree path:\{unstatable_path} --force --json\n",
-  )
-
-  @fs.remove(dir, recursive=true, allow_missing=true)
+    let rm_log = @fs.read_text("\{dir}/rm.log")
+    assert_eq(
+      rm_log,
+      "worktree rm --worktree \{identity} --force --json\n" +
+      "worktree rm --worktree fail-id --force --json\n" +
+      "worktree rm --worktree path:\{dir}/missing-path --force --json\n" +
+      "worktree rm --worktree path:\{existing_fail} --force --json\n" +
+      "worktree rm --worktree path:\{unstatable_path} --force --json\n",
+    )
+  })
 }
 
 ///|
@@ -421,41 +475,23 @@ async test "terminal run captures combined output, working directory, and exit c
   assert_eq((c1, e1), (0, ""))
   assert_eq(o1, "{\"exit_code\":0,\"timed_out\":false,\"output\":\"hi\\n\"}\n")
 
-  let dir = "/tmp/factorium-orca-run-\{@async.now()}"
-  @fs.mkdir(dir, recursive=true, allow_existing=true)
-  let (c2, o2, e2) = run(
-    [
-      "terminal", "run", "--dir", dir, "--title", "landing", "--group", "factorium:orca",
-      "--command", "pwd; echo out; echo err >&2; echo ppid=$PPID; exit 7",
-    ],
-    exe~,
-  )
-  @fs.remove(dir, recursive=true, allow_missing=true)
-  assert_eq((c2, e2), (0, ""))
-  let answer : @core.Answer = @json.from_json(@json.parse(o2))
-  guard answer is TerminalRan(exit_code=Some(7), timed_out=false, output~) else {
-    fail("unexpected answer: \{o2}")
-  }
-  assert_true(output.contains(dir), msg=output)
-  assert_true(output.contains("out\n"), msg=output)
-  assert_true(output.contains("err\n"), msg=output)
-  // `handle_terminal_run` collects output into `/tmp/factorium-orca.run-.<pid>.*`
-  // and must remove that non-empty scratch directory before returning.
-  let ppid = output
-    .split("\n")
-    .filter_map(line => line.strip_prefix("ppid="))
-    .next()
-  guard ppid is Some(ppid) && !ppid.is_empty() else {
-    fail("missing ppid in output: \{output}")
-  }
-  let run_prefix = "factorium-orca.run-.\{ppid}."
-  let leftover = @fs.readdir("/tmp").filter(name => name.has_prefix(run_prefix))
-  for name in leftover {
-    @fs.remove("/tmp/\{name}", recursive=true, allow_missing=true) catch {
-      _ => ()
+  @scratch.with_dir("run", async fn(dir) {
+    let (c2, o2, e2) = run(
+      [
+        "terminal", "run", "--dir", dir, "--title", "landing", "--group", "factorium:orca",
+        "--command", "pwd; echo out; echo err >&2; exit 7",
+      ],
+      exe~,
+    )
+    assert_eq((c2, e2), (0, ""))
+    let answer : @core.Answer = @json.from_json(@json.parse(o2))
+    guard answer is TerminalRan(exit_code=Some(7), timed_out=false, output~) else {
+      fail("unexpected answer: \{o2}")
     }
-  }
-  assert_eq(leftover, [])
+    assert_true(output.contains(dir), msg=output)
+    assert_true(output.contains("out\n"), msg=output)
+    assert_true(output.contains("err\n"), msg=output)
+  })
 }
 
 ///|
@@ -472,7 +508,7 @@ async test "terminal run enforces timeout and validates options" {
         "terminal",
         "run",
         "--dir",
-        "/tmp",
+        dir,
         "--title",
         "slow",
         "--command",
@@ -518,40 +554,40 @@ test "the manual is whole" {
 ///|
 async test "worktree remove refuses uncommitted changes, naming them; --force removes" {
   let exe = binary()
-  let (dir, script, wt) = fake_orca("dirty")
-  let env = { "FACTORIUM_ORCA_BIN": script }
-  @fs.write_text("\{wt}/new.txt", "new\n", create_mode=CreateOrTruncate)
+  with_fake_orca("dirty", async fn(dir, script, wt) {
+    let env = { "FACTORIUM_ORCA_BIN": script }
+    @fs.write_text("\{wt}/new.txt", "new\n", create_mode=CreateOrTruncate)
 
-  // 1. Refused while it holds an untracked file: named, the tree kept, orca not asked.
-  let (c1, o1, e1) = run(
-    ["worktree", "remove", "--path", wt],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq((c1, e1), (3, ""))
-  let refused : @core.Answer = @json.from_json(@json.parse(o1))
-  guard refused is Refused(faults~, ..) && faults.length() == 1 else {
-    fail("expected Refused, got \{o1}")
-  }
-  assert_eq(faults[0].code, Dirty)
-  assert_true(faults[0].message.contains("new.txt"), msg=o1)
-  assert_true(faults[0].fix.contains("--force"), msg=o1)
-  assert_true(@fs.exists("\{wt}/new.txt"))
-  assert_false(@fs.exists("\{dir}/rm.log"))
+    // 1. Refused while it holds an untracked file: named, the tree kept, orca not asked.
+    let (c1, o1, e1) = run(
+      ["worktree", "remove", "--path", wt],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq((c1, e1), (3, ""))
+    let refused : @core.Answer = @json.from_json(@json.parse(o1))
+    guard refused is Refused(faults~, ..) && faults.length() == 1 else {
+      fail("expected Refused, got \{o1}")
+    }
+    assert_eq(faults[0].code, Dirty)
+    assert_true(faults[0].message.contains("new.txt"), msg=o1)
+    assert_true(faults[0].fix.contains("--force"), msg=o1)
+    assert_true(@fs.exists("\{wt}/new.txt"))
+    assert_false(@fs.exists("\{dir}/rm.log"))
 
-  // 2. `--force` removes it anyway.
-  let (c2, o2, e2) = run(
-    ["worktree", "remove", "--path", wt, "--force"],
-    exe~,
-    extra_env=env,
-  )
-  assert_eq((c2, e2), (0, ""))
-  assert_eq(@json.parse(o2), { "ok": true })
-  assert_eq(
-    @fs.read_text("\{dir}/rm.log"),
-    "worktree rm --worktree path:\{wt} --force --json\n",
-  )
-  @fs.remove(dir, recursive=true, allow_missing=true)
+    // 2. `--force` removes it anyway.
+    let (c2, o2, e2) = run(
+      ["worktree", "remove", "--path", wt, "--force"],
+      exe~,
+      extra_env=env,
+    )
+    assert_eq((c2, e2), (0, ""))
+    assert_eq(@json.parse(o2), { "ok": true })
+    assert_eq(
+      @fs.read_text("\{dir}/rm.log"),
+      "worktree rm --worktree path:\{wt} --force --json\n",
+    )
+  })
 }
 
 ///|
