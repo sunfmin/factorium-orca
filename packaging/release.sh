@@ -1,5 +1,5 @@
 #!/bin/sh
-# tide-cli skeleton 25, 0f6a17b49e8c3cc6: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# tide-cli skeleton 32, 0f6a17b49e8c3cc6: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 # One version of the tool this repository builds. macOS arm64 (tide-cli's
 # ADR 0006): this repo builds it; sunfmin/homebrew-tap's release workflow,
 # run with `archs=arm64`, signs, notarizes and publishes it. Linux and
