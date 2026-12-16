@@ -1,5 +1,5 @@
 #!/bin/sh
-# tide-cli skeleton 25, bf22b837aaa22c58: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# tide-cli skeleton 32, 388c390ee1c18679: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 # The definition of "may land": the same wherever it runs
 # (`tide-cli help gate`).
 set -eu
@@ -18,15 +18,23 @@ moon check --deny-warn --target native
 # The pure packages' contracts, alone, before the tests.
 moon prove
 # Every scratch directory a test makes is gone after: one the tests leave
-# (its maker ended) fails here, named (scripts/scratch-left.sh).
-scratch_before=$(mktemp)
-trap 'rm -f "$scratch_before"' EXIT
-scripts/scratch-left.sh list >"$scratch_before"
+# (its maker ended) fails here, named (scripts/scratch-left.sh). They make
+# them in a directory of this gate's own, so what a run beside it leaves,
+# killed, is not counted.
+# Those an earlier run left, ended by a signal (its limit) before its tests'
+# defers ran, are removed first, and this run's as it ends, however it ends.
+scripts/scratch-left.sh sweep
+TIDE_CLI_SCRATCH=$(scripts/scratch-left.sh run)
+export TIDE_CLI_SCRATCH
+trap 'scripts/scratch-left.sh sweep "$TIDE_CLI_SCRATCH"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # The tests, the real binary's among them, run by slimfit in place of
 # `moon test`: it holds the change to its baseline (`slimfit help
 # factorium`).
 slimfit check
-scripts/scratch-left.sh check "$scratch_before"
+scripts/scratch-left.sh check
 # What a cut releases, built into a temporary directory, its formula checked
 # (packaging/release.sh). First, as it renews a stale version stamp: the
 # build after it then reuses cmd/main's, one release build per gate.
