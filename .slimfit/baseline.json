@@ -2,10 +2,10 @@
   "suites": {
     "moonbit": {
       "prod_lines": 2649,
-      "test_lines": 1612,
+      "test_lines": 1627,
       "tests": 44,
       "failures": 0,
-      "test_seconds": 0.767,
+      "test_seconds": 0.679,
       "covered_lines": 612,
       "uncovered_lines": 428
     }
@@ -36,6 +36,30 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Already deep: the executable's only interface is its command line (the manual and argv in, one JSON answer and exit code out); parse_worktree/parse_terminal turn argv into a core Request and hand it to service.handle, with no module of its own exposed to callers. Its churn is new verbs and flags. The repeated required(...) matches are local verbosity, not a shallow interface, and a split would only move them around."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/help.mbt",
+      "prod_lines": 580,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and the help package is already deep: Help, CommandHelp, Arg, and Topic keep all fields private and turn one declarative manual into help rendering, link/table validation, and CLI parsing."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "prod_lines": 140,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and already deep: exposes only Help::parse(argv, env?) -> Parsed[C], hiding all argparse construction, help/topic routing, and value-table validation behind private helpers."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/markdown.mbt",
+      "prod_lines": 128,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and exposes zero public API: purely internal Markdown heading nesting, fence tracking, link extraction, and constant/table substitution helpers behind the help package."
     }
   ],
   "kept_spans": [
@@ -89,7 +113,7 @@
   "measured": {
     "moonbit": {
       "uncovered_lines": 430,
-      "test_seconds": 26.027
+      "test_seconds": 0.679
     }
   }
 }

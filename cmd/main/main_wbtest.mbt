@@ -1,27 +1,49 @@
 ///|
+/// Cached path of the built native binary and the lock guarding its build, so
+/// concurrent async tests run `moon build` once per test process instead of
+/// racing ten builds at once.
+let cached_binary : Ref[String?] = { val: None, }
+
+///|
+let binary_lock : @async.Semaphore = @async.Semaphore(1)
+
+///|
 /// The binary built for native: the path of its executable.
 async fn binary() -> String {
-  let built = @process.run(
-    "moon",
-    ["build", "--target", "native", "cmd/main"],
-    stdout=Collect,
-    stderr=Collect,
-  )
-  let path = built
-    .stdout_text()
-    .split("\n")
-    .filter_map(line => {
-      let line = line.trim()
-      if line.has_suffix("main.exe") {
-        line.split(" ").to_array().last().map(path => path.to_owned())
-      } else {
-        None
+  match cached_binary.val {
+    Some(path) => path
+    None => {
+      binary_lock.acquire()
+      defer binary_lock.release()
+      match cached_binary.val {
+        Some(path) => path
+        None => {
+          let built = @process.run(
+            "moon",
+            ["build", "--target", "native", "cmd/main"],
+            stdout=Collect,
+            stderr=Collect,
+          )
+          let path = built
+            .stdout_text()
+            .split("\n")
+            .filter_map(line => {
+              let line = line.trim()
+              if line.has_suffix("main.exe") {
+                line.split(" ").to_array().last().map(path => path.to_owned())
+              } else {
+                None
+              }
+            })
+          guard path.next() is Some(path) else {
+            fail("`moon build` named no main.exe: \{built.stdout_text()}")
+          }
+          cached_binary.val = Some(path)
+          path
+        }
       }
-    })
-  guard path.next() is Some(path) else {
-    fail("`moon build` named no main.exe: \{built.stdout_text()}")
+    }
   }
-  path
 }
 
 ///|
