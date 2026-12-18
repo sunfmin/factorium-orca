@@ -368,7 +368,7 @@ test "parse refuses disallowed positional and option values and formats argparse
   match h.parse(["worktree", "bogus", "--format", "xml"]) {
     Refused(why) =>
       assert_eq(
-        why, "`<verb>` takes `create`, `list`, not `bogus`; `--format` takes `json`, `text`, not `xml`",
+        why, "`<verb>` takes `create`, `list`, not `bogus`; `--format` takes `json`, `text`, not `xml`; run `demo worktree --help`",
       )
     _ => fail("expected Refused for disallowed values")
   }
@@ -573,6 +573,7 @@ test "Fields::or, optional, and unknown decode defaults, nullables, and command 
 ///|
 test "parse answers index or command help for --help/-h, stops at --, and refuses broken help" {
   let h = sample_help()
+  assert_eq(h.command_named(["--", "worktree"]), None)
   match h.parse(["--help"]) {
     Answer(text) => assert_eq(text, h.index())
     _ => fail("expected Answer for --help")
@@ -584,7 +585,9 @@ test "parse answers index or command help for --help/-h, stops at --, and refuse
   // `--help` after `--` is treated as a positional value, not the help flag
   match h.parse(["worktree", "--", "--help"]) {
     Refused(why) =>
-      assert_eq(why, "`<verb>` takes `create`, `list`, not `--help`")
+      assert_eq(
+        why, "`<verb>` takes `create`, `list`, not `--help`; run `demo worktree --help`",
+      )
     _ => fail("expected Refused when --help follows --")
   }
   // Faults while rendering help are returned as Refused
