@@ -1,0 +1,7 @@
+{
+  "tree": "3b55131fd06dd83d5fe201142142b7dde349432e+d1fba762150c532c",
+  "picker": "grok:01a28ac6-2f80-7ff1-8739-da11a6387cf9:grok-4.7-build",
+  "author": "codex:a9d603d7-4002-59a9-8de3-963dc0538c42:default",
+  "none": "Inverting name == word in command_named makes --help resolve as a command and shifts refusal hints off the command the updated assertions name, so the suite already fails that mutant.",
+  "added_lines": 19
+}
