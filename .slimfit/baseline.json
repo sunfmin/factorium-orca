@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 2649,
-      "test_lines": 1627,
+      "prod_lines": 2660,
+      "test_lines": 1630,
       "tests": 44,
       "failures": 0,
       "test_seconds": 0.679,
-      "covered_lines": 612,
+      "covered_lines": 620,
       "uncovered_lines": 428
     }
   },
@@ -86,14 +86,6 @@
       "end": 623,
       "hash": "ac9aeff247db5dd4",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt against a fake orca (FACTORIUM_ORCA_BIN): 'doctor answers empty findings when orca runs, exit 0', 'worktree and terminal commands round-trip against fake orca', 'worktree list returns identity and worktree remove removes by identity', 'terminal run captures combined output, working directory, and exit code', 'terminal run enforces timeout and validates options', 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the JSON answer and exit code service.handle decides"
-    },
-    {
-      "suite": "moonbit",
-      "file": "help/parse.mbt",
-      "start": 146,
-      "end": 150,
-      "hash": "4f5ceff55696cd9e",
-      "reason": "unreachable fallbacks of the tide-cli skeleton's Help::parse, which a fast test could not even run: every Failed text moonbitlang/core/argparse gives starts with 'error: ' (its ArgParseError messages, and its command-definition errors, checked by a duplicate-option manual whose refusal reads 'command definition validation failed: …' with line 146 replaced by a constant and the test still green), and Help/Version never come back as Help::parser disables argparse's help and version flags and help subcommand; the arms stay for the exhaustive match, and editing them would take the file off the skeleton tide-cli upgrade keeps"
     }
   ],
   "kept_mutants": [
@@ -113,7 +105,7 @@
   "measured": {
     "moonbit": {
       "uncovered_lines": 430,
-      "test_seconds": 0.679
+      "test_seconds": 3.706
     }
   }
 }
