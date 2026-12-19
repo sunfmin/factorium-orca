@@ -110,6 +110,14 @@
       "reason": "inside catch { _ => () }, any NotFound error raised by allow_missing=false is caught and ignored, so no input distinguishes allow_missing=true from allow_missing=false"
     }
   ],
+  "kept_levels": [
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 430.0,
+      "reason": "The +2 rise (428 to 430, still below the 503 reference) came from tide-cli skeleton 32 in efc40632f43e (first measured in 6da7c5dfc94e), which moved scratch directories out of /tmp and TMPDIR into an isolated per-tool cache / TIDE_CLI_SCRATCH directory to avoid macOS dsymutil slowdowns and SIGKILL leaks; the two new uncovered lines are verbatim skeleton code in scratch/scratch.mbt:37 (Windows_NT fallback) and scratch/scratch.mbt:54 (mktemp failure guard), while help/parse.mbt:148-152 are unreachable skeleton fallbacks kept in Task 1"
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 430,
