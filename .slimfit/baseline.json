@@ -86,6 +86,14 @@
       "end": 623,
       "hash": "ac9aeff247db5dd4",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt against a fake orca (FACTORIUM_ORCA_BIN): 'doctor answers empty findings when orca runs, exit 0', 'worktree and terminal commands round-trip against fake orca', 'worktree list returns identity and worktree remove removes by identity', 'terminal run captures combined output, working directory, and exit code', 'terminal run enforces timeout and validates options', 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the JSON answer and exit code service.handle decides"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "start": 148,
+      "end": 152,
+      "hash": "eb071d29d64d9bee",
+      "reason": "unreachable fallbacks of the tide-cli skeleton's Help::parse (shifted from 146-150 by skeleton 37): every Failed text moonbitlang/core/argparse returns begins with 'error: ', and Help::parser sets disable_help_flag=true, disable_version_flag=true, and disable_help_subcommand=true on the root and every subcommand so Help(_) and Version(_) never come back; the branches stay for defensive prefix handling and exhaustive matching in a verbatim tide-cli skeleton file"
     }
   ],
   "kept_mutants": [
@@ -100,6 +108,20 @@
       "mutant": "service/service.mbt: replace true with false in handle_terminal_run [m-7ffeb27b41792d15]",
       "hash": "f7e9842176c622b2",
       "reason": "inside catch { _ => () }, any NotFound error raised by allow_missing=false is caught and ignored, so no input distinguishes allow_missing=true from allow_missing=false"
+    }
+  ],
+  "kept_levels": [
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 430.0,
+      "reason": "The +2 rise (428 to 430, still below the 503 reference) came from tide-cli skeleton 32 in efc40632f43e (first measured in 6da7c5dfc94e), which moved scratch directories out of /tmp and TMPDIR into an isolated per-tool cache / TIDE_CLI_SCRATCH directory to avoid macOS dsymutil slowdowns and SIGKILL leaks; the two new uncovered lines are verbatim skeleton code in scratch/scratch.mbt:37 (Windows_NT fallback) and scratch/scratch.mbt:54 (mktemp failure guard), while help/parse.mbt:148-152 are unreachable skeleton fallbacks kept in Task 1"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "test_seconds",
+      "level": 3.706,
+      "reason": "No slow tests were added between 8905c0c6c791 (0.679s) and bc69dd0f746c (3.706s): 3b55131 only upgraded tide-cli skeleton 36->37 and bc69dd0f746c only recorded promotion mutants. The 26.027s spike at 6da7c5dfc94e was already fixed in 8905c0c6c791 (e761a12) by caching binary() behind binary_lock so moon build runs once per test process (warm runs are 0.68-1.03s, evidence.now=1.026). The 3.706s reading at bc69dd0f746c (matching the initial cold 3.81s at 05ebf40f9926) is purely the one-time cold moon build --target native cmd/main CPU cost inside cmd/main/main_wbtest.mbt's binary() in a fresh worktree, which buys real-binary end-to-end tests of main and service against fake orca"
     }
   ],
   "measured": {
