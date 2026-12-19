@@ -86,6 +86,14 @@
       "end": 623,
       "hash": "ac9aeff247db5dd4",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt against a fake orca (FACTORIUM_ORCA_BIN): 'doctor answers empty findings when orca runs, exit 0', 'worktree and terminal commands round-trip against fake orca', 'worktree list returns identity and worktree remove removes by identity', 'terminal run captures combined output, working directory, and exit code', 'terminal run enforces timeout and validates options', 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the JSON answer and exit code service.handle decides"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "start": 148,
+      "end": 152,
+      "hash": "eb071d29d64d9bee",
+      "reason": "unreachable fallbacks of the tide-cli skeleton's Help::parse (shifted from 146-150 by skeleton 37): every Failed text moonbitlang/core/argparse returns begins with 'error: ', and Help::parser sets disable_help_flag=true, disable_version_flag=true, and disable_help_subcommand=true on the root and every subcommand so Help(_) and Version(_) never come back; the branches stay for defensive prefix handling and exhaustive matching in a verbatim tide-cli skeleton file"
     }
   ],
   "kept_mutants": [
