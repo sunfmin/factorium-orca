@@ -1,0 +1,28 @@
+{
+  "tree": "456571197fbf619418d759a9815b34fc9404cee7+d1fba762150c532c",
+  "picker": "codex:01a29530-5a79-75a2-a834-3c96e630cecb:default",
+  "author": "claude-code:f78c38dd-1480-586c-b2d8-4a633d1e077c:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:66:6: replace @env.get_env_var(\"OS\") is Some(\"Windows_NT\") with false in rm_command [m-d9a17997ee701b28]",
+        "why": "Unix cleanup tests can pass while Windows loses its executable search entirely.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "scratch/scratch.mbt:69:22: replace && with || in rm_command [m-542311cbbab59d1f]",
+        "why": "The first nonempty PATH entry would win even when rm.exe exists only in a later directory.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "scratch/scratch.mbt:69:10: replace entry != \"\" && @fs.exists(exe) with false in rm_command [m-e97b2cb96b6e7d46]",
+        "why": "Falling back to bare rm can pass ordinary Windows cleanup while failing when another test replaces PATH.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 14
+}
