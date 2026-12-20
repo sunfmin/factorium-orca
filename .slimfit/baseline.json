@@ -60,6 +60,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and exposes zero public API: purely internal Markdown heading nesting, fence tracking, link extraction, and constant/table substitution helpers behind the help package."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "prod_lines": 410,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and already deep: exposes only FieldType, Help::request_source, Help::request, tagged, nullable, and opaque Fields (private object/path/read), hiding all Request/codec codegen, verb/field projection, argument validation, and field_faults checks behind private helpers, with tests going solely through the public interface."
     }
   ],
   "kept_spans": [
