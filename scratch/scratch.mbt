@@ -1,4 +1,4 @@
-// tide-cli skeleton 38, 186687a3573aaa92: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 39, b4e5e9dbaed9d73b: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 /// How the name of every scratch directory starts, and the
@@ -57,6 +57,25 @@ pub async fn dir(name : StringView) -> String {
 }
 
 ///|
+/// A test can replace PATH while another one cleans up. Keep the search
+/// path with which the Windows runner started.
+let initial_path : String = @env.get_env_var("PATH").unwrap_or("")
+
+///|
+async fn rm_command() -> String {
+  if @env.get_env_var("OS") is Some("Windows_NT") {
+    for entry in initial_path.split(";") {
+      let exe = "\{entry}/rm.exe"
+      if entry != "" && @fs.exists(exe) {
+        return exe
+      }
+    }
+    return "rm"
+  }
+  "/bin/rm"
+}
+
+///|
 /// Removes `dir`, a scratch directory, with all it holds, the git
 /// repositories among it: git writes its objects read-only, and Windows
 /// deletes a read-only file only once it is made writable, which
@@ -65,7 +84,7 @@ pub async fn dir(name : StringView) -> String {
 /// `PATH` elsewhere, in the process every test of the package shares, does
 /// not stop it; Git Bash's is found through `PATH`.
 pub async fn remove(dir : String) -> Unit {
-  let rm = if @fs.exists("/bin/rm") { "/bin/rm" } else { "rm" }
+  let rm = rm_command()
   let ran = @process.run(rm, ["-rf", dir], stderr=Collect, accepted_exit_code=_ => {
     true
   })
