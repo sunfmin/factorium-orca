@@ -2,11 +2,11 @@
   "suites": {
     "moonbit": {
       "prod_lines": 2673,
-      "test_lines": 1640,
-      "tests": 44,
+      "test_lines": 1656,
+      "tests": 45,
       "failures": 0,
       "test_seconds": 0.679,
-      "covered_lines": 622,
+      "covered_lines": 626,
       "uncovered_lines": 428
     }
   },
@@ -109,14 +109,6 @@
       "end": 152,
       "hash": "eb071d29d64d9bee",
       "reason": "unreachable fallbacks of the tide-cli skeleton's Help::parse (shifted from 146-150 by skeleton 37): every Failed text moonbitlang/core/argparse returns begins with 'error: ', and Help::parser sets disable_help_flag=true, disable_version_flag=true, and disable_help_subcommand=true on the root and every subcommand so Help(_) and Version(_) never come back; the branches stay for defensive prefix handling and exhaustive matching in a verbatim tide-cli skeleton file"
-    },
-    {
-      "suite": "moonbit",
-      "file": "scratch/scratch.mbt",
-      "start": 67,
-      "end": 70,
-      "hash": "7faa9692aa86203e",
-      "reason": "Windows-only branch (OS=Windows_NT, semicolon-delimited initial_path searching for rm.exe) in private rm_command() of verbatim tide-cli skeleton 39 scratch/scratch.mbt: on macOS/Linux where the gate runs, OS is not Windows_NT and initial_path is captured at process startup with colon-separated Unix paths and no rm.exe, so no fast test through scratch's public interface can reach or assert what these lines decide without diverging from the tide-cli skeleton"
     }
   ],
   "kept_mutants": [
@@ -149,8 +141,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 434,
-      "test_seconds": 1.099
+      "uncovered_lines": 430,
+      "test_seconds": 7.324
     }
   }
 }
