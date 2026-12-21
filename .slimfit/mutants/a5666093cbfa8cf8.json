@@ -1,0 +1,7 @@
+{
+  "tree": "e0a60f2a15f0a7ac8aeca7e6b8e3c0b306dbb215+d1fba762150c532c",
+  "picker": "agy:b7fea69a-1dd2-4b18-8e25-e67999af220f:default",
+  "author": "agy:1d013027-7810-5116-965f-7fb7216ed2e1:default",
+  "none": "Both branches of `os is Some(\"Windows_NT\")` in `rm_command` are directly asserted with `assert_eq` in the new `scratch/scratch_wbtest.mbt` (non-Windows expecting `/bin/rm`, Windows expecting `rm.exe` and `rm`), so neither mutant can survive.",
+  "added_lines": 4
+}
