@@ -46,14 +46,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "help/markdown.mbt",
-      "prod_lines": 128,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and exposes zero public API: purely internal Markdown heading nesting, fence tracking, link extraction, and constant/table substitution helpers behind the help package."
-    },
-    {
-      "suite": "moonbit",
       "file": "help/request.mbt",
       "prod_lines": 410,
       "commits_90d": 5,
@@ -75,6 +67,14 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "Verbatim tide-cli skeleton file (all 9 commits since initial creation were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade). Already deep: exposes only Help::parse(argv, env?) -> Parsed[C] and Help::command_named(argv) -> String?, hiding all argparse command construction, --help/-h and -- routing, value-table validation, and refusal formatting behind private helpers."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/markdown.mbt",
+      "prod_lines": 128,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Verbatim tide-cli skeleton file (all 9 commits since initial creation were tide-cli upgrade bumps; since 38774de only the skeleton header comment changed from 32 to 40, body hash ed8b160dd0ed95bd unchanged; local edits would diverge from tide-cli upgrade). Exposes zero public API: purely private Markdown heading nesting, fence tracking, link extraction, first-sentence extraction, and list-item formatting helpers behind the help package."
     }
   ],
   "kept_spans": [
