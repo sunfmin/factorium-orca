@@ -46,14 +46,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "help/parse.mbt",
-      "prod_lines": 140,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and already deep: exposes only Help::parse(argv, env?) -> Parsed[C], hiding all argparse construction, help/topic routing, and value-table validation behind private helpers."
-    },
-    {
-      "suite": "moonbit",
       "file": "help/markdown.mbt",
       "prod_lines": 128,
       "commits_90d": 5,
@@ -75,6 +67,14 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "Verbatim tide-cli skeleton file (all 9 commits since initial creation were tide-cli upgrade bumps; since d944872 only the skeleton header comment changed from 32 to 40, body hash ce186750b1f5d5d4 unchanged; local edits would diverge from tide-cli upgrade). The help package is already deep: Help, CommandHelp, Arg, and Topic keep all fields private and turn one declarative manual into help rendering, link/table/placeholder validation, and CLI parsing."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "prod_lines": 151,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Verbatim tide-cli skeleton file (all 9 commits since initial creation were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade). Already deep: exposes only Help::parse(argv, env?) -> Parsed[C] and Help::command_named(argv) -> String?, hiding all argparse command construction, --help/-h and -- routing, value-table validation, and refusal formatting behind private helpers."
     }
   ],
   "kept_spans": [
