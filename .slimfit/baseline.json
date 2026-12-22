@@ -46,14 +46,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "help/help.mbt",
-      "prod_lines": 580,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and the help package is already deep: Help, CommandHelp, Arg, and Topic keep all fields private and turn one declarative manual into help rendering, link/table validation, and CLI parsing."
-    },
-    {
-      "suite": "moonbit",
       "file": "help/parse.mbt",
       "prod_lines": 140,
       "commits_90d": 5,
@@ -75,6 +67,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and already deep: exposes only FieldType, Help::request_source, Help::request, tagged, nullable, and opaque Fields (private object/path/read), hiding all Request/codec codegen, verb/field projection, argument validation, and field_faults checks behind private helpers, with tests going solely through the public interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/help.mbt",
+      "prod_lines": 580,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Verbatim tide-cli skeleton file (all 9 commits since initial creation were tide-cli upgrade bumps; since d944872 only the skeleton header comment changed from 32 to 40, body hash ce186750b1f5d5d4 unchanged; local edits would diverge from tide-cli upgrade). The help package is already deep: Help, CommandHelp, Arg, and Topic keep all fields private and turn one declarative manual into help rendering, link/table/placeholder validation, and CLI parsing."
     }
   ],
   "kept_spans": [
