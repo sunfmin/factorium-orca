@@ -1,5 +1,5 @@
 #!/bin/sh
-# tide-cli skeleton 40, 065838e9af319917: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# tide-cli skeleton 42, 18a84937a17f6d34: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 # One version of the tool this repository builds. macOS arm64 (tide-cli's
 # ADR 0006): this repo builds it; sunfmin/homebrew-tap's release workflow,
 # run with `archs=arm64`, signs, notarizes and publishes it. Linux and
@@ -48,8 +48,9 @@
 #                             release.yml on it and wait for that run, bounded
 #                             (RELEASE_WAIT_LIMIT seconds from wait's start,
 #                             default 2400); a failing `gh run list` / `gh run
-#                             view` is asked again until then, and a run
-#                             GitHub never gave a runner is dispatched again.
+#                             view` is asked again until then, and a run with
+#                             a job GitHub never gave a runner, and none that
+#                             ran and failed, is dispatched again.
 #                             Prints a red run's annotations. One that fails
 #                             cancels the run it last dispatched, then deletes
 #                             the GitHub release the tag it pushed made and
@@ -289,7 +290,7 @@ publish() {
 # the cut is green. dispatched: the last dispatch, `asked` of GitHub or
 # answered `yes`, empty before the first. ended: how the run last dispatched
 # ended, green or red, empty while it goes on. lost: what a cut that fails
-# adds to its reason once a run got no runner.
+# adds to its reason once a run had a job never given a runner.
 tmp='' pushed='' dispatched='' ended='' run='' before='' lost=''
 
 # finish: what the cut leaves when it ends. A run it asked for that has not
@@ -404,14 +405,16 @@ dispatch() {
     echo "release: waiting for https://github.com/$TAP/actions/runs/$run"
 }
 
-# run_jobs: $run's jobs, a line each: its id, its runner's id (0: GitHub gave
-# it none) and how many steps it ran. Nothing when 5 tries cannot read them.
+# run_jobs: $run's jobs, a line each: its id and how it went: `skipped`,
+# `unstarted` (GitHub gave it no runner, and it ran no step), else the
+# conclusion of a job that ran. Nothing when 5 tries cannot read them.
 run_jobs() {
     for _ in 1 2 3 4 5; do
         # Printed only once read: a failing `gh api` puts the error's body on
         # stdout.
         read_jobs=$(gh api "repos/$TAP/actions/runs/$run/jobs" \
-            --jq '.jobs[] | "\(.id) \(.runner_id // 0) \(.steps | length)"') && {
+            --jq '.jobs[] | "\(.id) \(if .conclusion != "skipped" and (.runner_id // 0) == 0 and (.steps | length) == 0
+                then "unstarted" else .conclusion end)"') && {
             echo "$read_jobs"
             return
         }
@@ -428,9 +431,11 @@ annotations() {
     done
 }
 
-# never_started <jobs>: there are jobs, and none had a runner or ran a step.
-never_started() {
-    [ -n "$1" ] && ! echo "$1" | grep -qv ' 0 0$'
+# lacked_runner <jobs>: a job was never given a runner, and none that ran
+# failed: one that ran is green, or was cancelled with its run's others.
+lacked_runner() {
+    echo "$1" | grep -q ' unstarted$' &&
+        ! echo "$1" | grep -Eqv ' (unstarted|skipped|success|cancelled)$'
 }
 
 # Every command but publish builds, or (moon) names the toolchain: it is
@@ -451,7 +456,7 @@ prepare() {
 }
 
 # wait: the tag pushed, the tap's release.yml run on it and waited for, run
-# again while GitHub gives it no runner. Builds nothing.
+# again while GitHub gives a job of it no runner. Builds nothing.
 wait_for_tap() {
     [ "$(cat "$MARK" 2>/dev/null)" = "$tag $(git rev-parse HEAD)" ] || {
         echo "release: $NAME $tag is not prepared at this commit: packaging/release.sh prepare $tag" >&2
@@ -472,12 +477,12 @@ wait_for_tap() {
             ended=red
             jobs=$(run_jobs)
             annotations "$jobs" >&2
-            # One GitHub never started ends in failure; one cancelled in the queue
+            # One that lacked a runner ends in failure; one cancelled in the queue
             # was stopped by someone, and is not run again.
-            if [ "$state" = "completed failure" ] && never_started "$jobs"; then
+            if [ "$state" = "completed failure" ] && lacked_runner "$jobs"; then
                 lost="${lost:-; GitHub gave no runner to run} $run"
                 if in_time; then
-                    echo "release: run $run of $NAME $tag was never given a runner: running it again" >&2
+                    echo "release: run $run of $NAME $tag had a job never given a runner: running it again" >&2
                     before=$run
                     dispatch
                     continue
@@ -554,7 +559,7 @@ check_tag "$2"
 tag=$2
 # The limit's start: wait's own, or the whole cut's.
 started=$(date +%s)
-# Room for two runs GitHub gives no runner (it gives up after about 900s) and
+# Room for two runs that lacked a runner (GitHub gives up after about 900s) and
 # a green one (about 200s), and in `cut` the build.
 limit=${RELEASE_WAIT_LIMIT:-2400}
 tmp=$(mktemp -d)

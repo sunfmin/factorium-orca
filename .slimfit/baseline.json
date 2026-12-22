@@ -46,35 +46,35 @@
     },
     {
       "suite": "moonbit",
-      "file": "help/help.mbt",
-      "prod_lines": 580,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and the help package is already deep: Help, CommandHelp, Arg, and Topic keep all fields private and turn one declarative manual into help rendering, link/table validation, and CLI parsing."
-    },
-    {
-      "suite": "moonbit",
-      "file": "help/parse.mbt",
-      "prod_lines": 140,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and already deep: exposes only Help::parse(argv, env?) -> Parsed[C], hiding all argparse construction, help/topic routing, and value-table validation behind private helpers."
-    },
-    {
-      "suite": "moonbit",
-      "file": "help/markdown.mbt",
-      "prod_lines": 128,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and exposes zero public API: purely internal Markdown heading nesting, fence tracking, link extraction, and constant/table substitution helpers behind the help package."
-    },
-    {
-      "suite": "moonbit",
       "file": "help/request.mbt",
       "prod_lines": 410,
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and already deep: exposes only FieldType, Help::request_source, Help::request, tagged, nullable, and opaque Fields (private object/path/read), hiding all Request/codec codegen, verb/field projection, argument validation, and field_faults checks behind private helpers, with tests going solely through the public interface."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/help.mbt",
+      "prod_lines": 580,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Verbatim tide-cli skeleton file (all 9 commits since initial creation were tide-cli upgrade bumps; since d944872 only the skeleton header comment changed from 32 to 40, body hash ce186750b1f5d5d4 unchanged; local edits would diverge from tide-cli upgrade). The help package is already deep: Help, CommandHelp, Arg, and Topic keep all fields private and turn one declarative manual into help rendering, link/table/placeholder validation, and CLI parsing."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "prod_lines": 151,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Verbatim tide-cli skeleton file (all 9 commits since initial creation were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade). Already deep: exposes only Help::parse(argv, env?) -> Parsed[C] and Help::command_named(argv) -> String?, hiding all argparse command construction, --help/-h and -- routing, value-table validation, and refusal formatting behind private helpers."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/markdown.mbt",
+      "prod_lines": 128,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Verbatim tide-cli skeleton file (all 9 commits since initial creation were tide-cli upgrade bumps; since 38774de only the skeleton header comment changed from 32 to 40, body hash ed8b160dd0ed95bd unchanged; local edits would diverge from tide-cli upgrade). Exposes zero public API: purely private Markdown heading nesting, fence tracking, link extraction, first-sentence extraction, and list-item formatting helpers behind the help package."
     }
   ],
   "kept_spans": [
@@ -128,15 +128,15 @@
   "kept_levels": [
     {
       "suite": "moonbit",
-      "metric": "test_seconds",
-      "level": 3.706,
-      "reason": "No slow tests were added between 8905c0c6c791 (0.679s) and bc69dd0f746c (3.706s): 3b55131 only upgraded tide-cli skeleton 36->37 and bc69dd0f746c only recorded promotion mutants. The 26.027s spike at 6da7c5dfc94e was already fixed in 8905c0c6c791 (e761a12) by caching binary() behind binary_lock so moon build runs once per test process (warm runs are 0.68-1.03s, evidence.now=1.026). The 3.706s reading at bc69dd0f746c (matching the initial cold 3.81s at 05ebf40f9926) is purely the one-time cold moon build --target native cmd/main CPU cost inside cmd/main/main_wbtest.mbt's binary() in a fresh worktree, which buys real-binary end-to-end tests of main and service against fake orca"
-    },
-    {
-      "suite": "moonbit",
       "metric": "uncovered_lines",
       "level": 434.0,
       "reason": "The +4 rise (430 to 434, still well below the 503 reference) came from tide-cli skeleton 39 in 4e1fe86 (landed in 4565711, first measured in 831c2dc80438), which added initial_path and rm_command() in scratch/scratch.mbt so Windows test cleanup finds Git Bash rm.exe from the startup PATH even while another test replaces PATH. Both spans in evidence.spans (scratch/scratch.mbt:67-70 and help/parse.mbt:148-152) are verbatim tide-cli skeleton code kept in kept_spans."
+    },
+    {
+      "suite": "moonbit",
+      "metric": "test_seconds",
+      "level": 7.324,
+      "reason": "No slow tests were added between e5b469d0c04a (3.706s) and 3fdb777dc865 (7.324s): 8eb343742d58 and 831c2dc80438 only touched .slimfit/ files, e0a60f2a15f0 only upgraded tide-cli skeleton 40 (adding one fast pure test in scratch/scratch_wbtest.mbt, measuring 1.099s), and 3fdb777dc865 only recorded promotion mutants in .slimfit/mutants/ with zero source or test changes. Warm main.whitebox_test.exe spends 0.34s CPU across all 11 real-binary tests, and a fresh worktree check here measures 3.707s (matching the 3.706s already kept in 68c6bcb). The 7.324s reading at 3fdb777dc865 is cold-build CPU variance from the single cached moon build --target native cmd/main inside cmd/main/main_wbtest.mbt's binary() on a fresh worktree under host load, which buys real-binary end-to-end tests of main and service against fake orca."
     }
   ],
   "measured": {
