@@ -46,14 +46,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "help/request.mbt",
-      "prod_lines": 410,
-      "commits_90d": 5,
-      "commits_total": 5,
-      "reason": "Verbatim tide-cli skeleton file (all 5 commits in 90d were tide-cli upgrade bumps; local edits would diverge from tide-cli upgrade), and already deep: exposes only FieldType, Help::request_source, Help::request, tagged, nullable, and opaque Fields (private object/path/read), hiding all Request/codec codegen, verb/field projection, argument validation, and field_faults checks behind private helpers, with tests going solely through the public interface."
-    },
-    {
-      "suite": "moonbit",
       "file": "help/help.mbt",
       "prod_lines": 580,
       "commits_90d": 10,
@@ -75,6 +67,14 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "Verbatim tide-cli skeleton file (all 9 commits since initial creation were tide-cli upgrade bumps; since 38774de only the skeleton header comment changed from 32 to 40, body hash ed8b160dd0ed95bd unchanged; local edits would diverge from tide-cli upgrade). Exposes zero public API: purely private Markdown heading nesting, fence tracking, link extraction, first-sentence extraction, and list-item formatting helpers behind the help package."
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "prod_lines": 410,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Verbatim tide-cli skeleton file: all 10 commits are tide-cli upgrade bumps, and only 2 of the 9 since it was added changed its body (skeletons 32 and 48; the others only the header's version), so its churn is tide-cli's and a local edit would take it off tide-cli upgrade. Already deep: Help::request_source, Help::request, tagged, nullable and the opaque Fields hide the Request and codec generation, the projection of verbs and fields, argument parsing and field_faults behind private helpers; what is worth changing in it is changed in tide-cli's skeleton."
     }
   ],
   "kept_spans": [
