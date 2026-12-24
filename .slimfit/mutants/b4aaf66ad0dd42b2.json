@@ -1,0 +1,7 @@
+{
+  "tree": "09dcde7b5be2e238f35d7eb172428f8b720d8ec1+d1fba762150c532c",
+  "picker": "agy:d3ad621c-da41-4441-946c-4a4ab34d6b9a:default",
+  "author": "agy:d0c1aa29-a741-5a1b-af48-846c00338ee0:default",
+  "none": "Slimfit lists no MoonBit mutant candidates because the only .mbt changes are struct/field visibility declarations and skeleton header comments, with no executable MoonBit logic changed.",
+  "added_lines": 37
+}
