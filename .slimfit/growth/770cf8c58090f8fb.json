@@ -1,0 +1,9 @@
+{
+  "tree": "a404ee0392e134f599d306befb5c07e2436d2b9d+ddcc86465d402f41",
+  "lines": 126,
+  "serves": "factorium-orca#24",
+  "considered": "Checked all added lines in help/words.mbt, core/words.mbt, help/help.mbt, help/parse.mbt, and output/output.mbt for anything reusable or removable; output.refuse and env import were already deleted by the upgrade, and all remaining additions are tide-cli skeleton 52 managed files that must keep their verbatim hash.",
+  "reviewer": "agy:d2b73d8c-bcaf-4724-86db-f9c3c8a79bdb:default",
+  "author": "agy:50b1648c-357b-5ea8-adcb-2cf44657a68f:default",
+  "as_is": "All added source lines come from the tide-cli skeleton 49-to-52 upgrade (managed files with matching hashes) adding the shared --json flag (help/help.mbt, help/parse.mbt), minimal JSON-to-words formatting (help/words.mbt, core/words.mbt), and output.words while deleting output.refuse; there is no duplication or dead code to cut, and editing skeleton files locally would diverge from tide-cli upgrade."
+}

@@ -269,7 +269,7 @@ test "check reports missing help on command and top-level arguments" {
     text="Demo tool.",
     args=[
       @help.Arg::flag("verbose", help=""),
-      @help.Arg::flag("json", help="Emit JSON."),
+      @help.Arg::flag("quiet", help="Suppress output."),
     ],
     commands=[Run],
   )

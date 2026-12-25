@@ -44,6 +44,7 @@ pub fn Answer::dirty(String, Array[String]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::usage(String) -> Self
+pub fn Answer::words(Self) -> String
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
 
