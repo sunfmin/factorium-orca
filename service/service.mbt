@@ -519,6 +519,25 @@ async fn handle_terminal_list() -> @core.Answer {
 }
 
 ///|
+/// A new, empty directory under `$TMPDIR`, `/tmp` where it is unset. Not
+/// `@fs.tmpdir`'s, which is `/tmp`'s whatever `$TMPDIR` says: a caller could
+/// not see what a run left without listing all that every program put there.
+async fn run_dir() -> String {
+  let base = @env.get_env_var("TMPDIR").unwrap_or("/tmp")
+  let made = @process.run(
+    "/usr/bin/mktemp",
+    ["-d", "\{base}/factorium-orca.run-XXXXXXXX"],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  guard made.exit_code == 0 else {
+    fail("no directory for its output: \{made.stderr_text().trim()}")
+  }
+  made.stdout_text().trim_end(chars="\n").to_owned()
+}
+
+///|
 /// Runs `command` under `/bin/sh` in `dir`, its stdout and stderr together
 /// into a file of a fresh temporary directory. The answer's output is that
 /// file read once the shell has exited, or once `timeout` seconds have passed
@@ -535,7 +554,7 @@ async fn handle_terminal_run(
   let timeout_ms = if timeout > 2147483 { 2147483647 } else { timeout * 1000 }
   let mut waited : Int32? = None
   let mut output = b""
-  let scratch = @fs.tmpdir(prefix="factorium-orca.run-") catch {
+  let scratch = run_dir() catch {
     err => return @core.Answer::backend("terminal run: \{err}")
   }
   defer (@fs.remove(scratch, recursive=true, allow_missing=true) catch {

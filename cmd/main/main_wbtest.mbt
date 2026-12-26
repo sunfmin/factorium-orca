@@ -47,26 +47,11 @@ async fn binary() -> String {
 }
 
 ///|
-/// Removes any `/tmp/factorium-orca.run-.<pid>.*` left by `pid` and returns
-/// their names.
-async fn reap_run_scratch(pid : Int32) -> Array[String] {
-  let run_prefix = "factorium-orca.run-.\{pid}."
-  let leftover = (@fs.readdir("/tmp") catch { _ => [] }).filter(name => {
-    name.has_prefix(run_prefix)
-  })
-  for name in leftover {
-    @fs.remove("/tmp/\{name}", recursive=true, allow_missing=true) catch {
-      _ => ()
-    }
-  }
-  leftover
-}
-
-///|
 /// What the real binary answers `args`: its exit code, stdout and stderr.
-/// Reaps and fails on any `factorium-orca.run-.<pid>.*` scratch directory the
-/// child process left in `/tmp` (for instance under a mutant that breaks
-/// `handle_terminal_run`'s cleanup).
+/// Its `TMPDIR` is a directory of this run's own, removed after, and one it
+/// left anything in fails here (for instance under a mutant that breaks
+/// `handle_terminal_run`'s cleanup). Never a listing of `/tmp`, which every
+/// program shares: with 490,000 entries there one took 17 s.
 async fn run(
   args : Array[String],
   exe? : String,
@@ -76,43 +61,36 @@ async fn run(
     Some(exe) => exe
     None => binary()
   }
-  let mut pid : Int32 = 0
-  let mut exit_code : Int32 = 0
-  let mut out = ""
-  let mut err = ""
-  defer @async.protect_from_cancel(() => {
-    if pid > 0 {
-      ignore(reap_run_scratch(pid))
-    }
-  })
-  @async.with_task_group(group => {
-    let child = @process.spawn(
-      group,
-      exe,
-      args,
-      extra_env~,
-      stdin=Empty,
-      stdout=Collect,
-      stderr=Collect,
-      accepted_exit_code=_ => true,
-    )
-    pid = child.pid
-    let out_task = group.spawn(() => {
-      defer child.stdout.close()
-      child.stdout.text.read_all()
+  @scratch.with_dir("tmp", async fn(tmp) {
+    let mut exit_code : Int32 = 0
+    let mut out = ""
+    let mut err = ""
+    @async.with_task_group(group => {
+      let child = @process.spawn(
+        group,
+        exe,
+        args,
+        extra_env={ "TMPDIR": tmp }.merge(extra_env),
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      let out_task = group.spawn(() => {
+        defer child.stdout.close()
+        child.stdout.text.read_all()
+      })
+      let err_task = group.spawn(() => {
+        defer child.stderr.close()
+        child.stderr.text.read_all()
+      })
+      exit_code = child.wait()
+      out = out_task.wait()
+      err = err_task.wait()
     })
-    let err_task = group.spawn(() => {
-      defer child.stderr.close()
-      child.stderr.text.read_all()
-    })
-    exit_code = child.wait()
-    out = out_task.wait()
-    err = err_task.wait()
+    assert_eq(@fs.readdir(tmp), [])
+    (exit_code, out, err)
   })
-  if pid > 0 {
-    assert_eq(reap_run_scratch(pid), [])
-  }
-  (exit_code, out, err)
 }
 
 ///|
@@ -566,6 +544,22 @@ async test "terminal run enforces timeout and validates options" {
     fail("expected usage refusal: \{o2}")
   }
   assert_eq(faults[0].code, Usage)
+}
+
+///|
+async test "terminal run keeps its output under TMPDIR, and names one that is not there" {
+  let (code, out, err) = run(
+    [
+      "terminal", "run", "--dir", "/tmp", "--title", "test", "--command", "echo hi",
+    ],
+    extra_env={ "TMPDIR": "/no-such-tmpdir" },
+  )
+  assert_eq((code, err), (1, ""))
+  let answer : @core.Answer = @json.from_json(@json.parse(out))
+  guard answer is Refused(faults~, ..) && faults.length() == 1 else {
+    fail("expected a backend refusal: \{out}")
+  }
+  assert_true(faults[0].message.contains("/no-such-tmpdir"), msg=out)
 }
 
 ///|
