@@ -872,3 +872,121 @@ test "Fields rejects non-object requests, missing command, and missing required 
     None => fail("expected error for missing required key")
   }
 }
+
+///|
+enum JsonModeCommand {
+  Plain
+  Streamed
+  AlwaysJson
+}
+
+///|
+impl @help.Command for JsonModeCommand with fn help(self) {
+  match self {
+    Plain =>
+      @help.CommandHelp::new(
+        "plain",
+        group="Run by the agent",
+        text="Plain command.",
+      )
+    Streamed =>
+      @help.CommandHelp::new(
+        "streamed",
+        group="Run by the agent",
+        text="Streaming command.",
+        stream=true,
+      )
+    AlwaysJson =>
+      @help.CommandHelp::new(
+        "always",
+        group="Run by the agent",
+        text="Always JSON command.",
+        json=true,
+      )
+  }
+}
+
+///|
+test "shared --json flag is appended, names stream/json commands, rejects hand-declared --json, and drives Help::json" {
+  let plain_only = @help.Help::new("demo", text="Demo tool.", commands=[
+    JsonModeCommand::Plain,
+  ])
+  let plain_page = plain_only.command_help("plain")
+  assert_true(
+    plain_page.contains(
+      "- `--json`: Answer the command's one JSON object, for a program to parse, in place of words.\n",
+    ),
+    msg=plain_page,
+  )
+
+  let mixed = @help.Help::new("demo", text="Demo tool.", commands=[
+    JsonModeCommand::Plain,
+    JsonModeCommand::Streamed,
+    JsonModeCommand::AlwaysJson,
+  ])
+  @help.check(mixed)
+  let mixed_page = mixed.command_help("plain")
+  assert_true(
+    mixed_page.contains(
+      "These answer JSON with or without it: `streamed`, `always`.",
+    ),
+    msg=mixed_page,
+  )
+
+  assert_eq(mixed.json(["plain"]), false)
+  assert_eq(mixed.json(["plain", "--json"]), true)
+  assert_eq(mixed.json(["streamed"]), true)
+  assert_eq(mixed.json(["always"]), true)
+  assert_eq(mixed.json(["plain", "--bad"]), false)
+  assert_eq(mixed.json(["plain", "--bad", "--json"]), true)
+  assert_eq(mixed.json(["always", "--bad"]), true)
+  assert_eq(mixed.json(["plain", "--", "--json"]), false)
+
+  let hand = @help.Help::new(
+    "demo",
+    text="Demo tool.",
+    args=[@help.Arg::flag("json", help="Manual json.")],
+    commands=[JsonModeCommand::Plain],
+  )
+  let faults = try {
+    @help.check(hand)
+    None
+  } catch {
+    @help.Faults(faults) => Some(faults)
+  }
+  assert_eq(
+    faults,
+    Some([
+      "`--json` of `demo` is declared by hand: it is the help library's shared flag, so remove the declaration and read it with `Help::json`",
+    ]),
+  )
+}
+
+///|
+test "words leaves empty lines empty inside indented multiline strings and formats edge values" {
+  assert_eq(
+    @help.words(
+      Json::object({
+        "note": Json::string("first\n\nsecond\n"),
+        "empty": Json::string(""),
+        "items": Json::array([]),
+        "none": Json::null(),
+      }),
+    ),
+    "note:\n  first\n\n  second\nempty: \"\"\nitems: none\nnone: none",
+  )
+  assert_eq(
+    @help.words(Json::object({ "error": Json::string("bad") })),
+    "error: bad",
+  )
+  assert_eq(
+    @help.words(
+      Json::object({
+        "error": Json::string("bad"),
+        "faults": Json::array([Json::number(1.0)]),
+      }),
+    ),
+    "error: bad\nfaults:\n  - 1",
+  )
+  assert_eq(@help.words(Json::string("plain")), "plain")
+}

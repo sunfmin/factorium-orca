@@ -1,0 +1,40 @@
+{
+  "tree": "d46b54c4af2f670a99a06898fec09bd414f51dba+4ec4b49000cd675e",
+  "picker": "agy:724fde5a-e06a-4a71-b4e0-378a118bb468:default",
+  "author": "agy:30707aba-4250-5d5d-b5e7-bfb10ee3c1bc:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "help/help.mbt:299:14: replace by_hand with true in Help::new [m-1734a712af07f291]",
+        "why": "Help::new stops appending the shared --json flag to args, and no test asserts that --json is automatically added.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/help.mbt:321:46: replace || with && in json_flag [m-7517356986f5c851]",
+        "why": "json_flag drops commands that are stream or json alone from the always-JSON help suffix, and no test checks the --json flag help text.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/help.mbt:778:6: replace help.by_hand with false in check [m-98b3983f83dac808]",
+        "why": "check stops reporting a fault for hand-declared --json, and no test verifies that check rejects a manual --json argument.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/parse.mbt:175:9: replace || with && in Help::json [m-b8cdda1489f6a3c9]",
+        "why": "Help::json stops returning true when --json is passed to a normal command, and Help::json has no tests or callers in the change.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/words.mbt:63:6: replace line == \"\" with false in indented [m-41b5773f507d0bfe]",
+        "why": "indented adds leading spaces to empty lines inside multiline strings, and core/words_test.mbt only tests non-empty lines (\"two\\nlines\").",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 133
+}
