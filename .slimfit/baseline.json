@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 2799,
-      "test_lines": 1774,
-      "tests": 48,
+      "prod_lines": 2819,
+      "test_lines": 1828,
+      "tests": 51,
       "failures": 0,
       "test_seconds": 0.679,
-      "covered_lines": 691,
+      "covered_lines": 692,
       "uncovered_lines": 428
     }
   },
@@ -88,14 +88,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/service.mbt",
-      "start": 15,
-      "end": 623,
-      "hash": "ac9aeff247db5dd4",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt against a fake orca (FACTORIUM_ORCA_BIN): 'doctor answers empty findings when orca runs, exit 0', 'worktree and terminal commands round-trip against fake orca', 'worktree list returns identity and worktree remove removes by identity', 'terminal run captures combined output, working directory, and exit code', 'terminal run enforces timeout and validates options', 'worktree remove refuses uncommitted changes, naming them; --force removes', each asserting the JSON answer and exit code service.handle decides"
-    },
-    {
-      "suite": "moonbit",
       "file": "help/parse.mbt",
       "start": 148,
       "end": 152,
@@ -141,8 +133,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 429,
-      "test_seconds": 1.391
+      "uncovered_lines": 434,
+      "test_seconds": 1.819
     }
   }
 }

@@ -37,6 +37,25 @@ impl @help.Command for TestCommand with fn help(self) {
 }
 
 ///|
+/// A command with a `--json` of its own, so its tool gets no shared one.
+enum OwnJsonCommand {
+  Report
+}
+
+///|
+impl @help.Command for OwnJsonCommand with fn help(self) {
+  match self {
+    Report =>
+      @help.CommandHelp::new(
+        "report",
+        group="Run by the agent",
+        text="Reports.",
+        args=[@help.Arg::flag("json", help="Its own.")],
+      )
+  }
+}
+
+///|
 fn sample_help() -> @help.Help[TestCommand] {
   @help.Help::new("demo", text="Demo tool.", commands=[Doctor, Worktree, Help]).topic(
     @help.Topic::new("output", "Output contract.\n\nJSON on stdout."),
@@ -80,6 +99,55 @@ test "manual, command_help, and topic_help render pages and report unknown names
     @help.Faults(faults) => Some(faults)
   }
   assert_eq(bad_topic, Some(["no topic `nope`; topics are `output`"]))
+}
+
+///|
+test "manual lists the shared arguments once, on the tool's page, and says each command takes them" {
+  let tool = @help.Help::new(
+    "demo",
+    text="Demo tool.",
+    args=[@help.Arg::option("db", value_name="PATH", help="The store.")],
+    commands=[Doctor],
+  )
+  let manual = tool.manual()
+  guard manual.find("\n## Commands\n") is Some(at) else { fail(manual) }
+  assert_true(manual[:at].contains("- `--db <PATH>`: The store.\n"), msg=manual)
+  assert_eq(
+    manual[at:].to_owned(),
+    (
+      #|
+      #|## Commands
+      #|
+      #|Each command takes the arguments of `demo` above too; they are not repeated under it.
+      #|
+      #|### Run by the agent
+      #|
+      #|#### `demo doctor`
+      #|
+      #|Checks the host.
+      #|
+      #|More details.
+      #|
+      #|##### Usage
+      #|
+      #|```
+      #|demo doctor [OPTIONS]
+      #|```
+      #|
+    ),
+  )
+}
+
+///|
+test "manual says nothing of shared arguments when the tool has none" {
+  let tool = @help.Help::new("demo", text="Demo tool.", commands=[
+    OwnJsonCommand::Report,
+  ])
+  let manual = tool.manual()
+  assert_true(
+    manual.contains("\n## Commands\n\n### Run by the agent\n"),
+    msg=manual,
+  )
 }
 
 ///|

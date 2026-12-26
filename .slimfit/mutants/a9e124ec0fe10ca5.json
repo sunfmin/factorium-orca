@@ -1,0 +1,34 @@
+{
+  "tree": "215d38f361204c79b08a6959c8f139773e7f50f6+61424ce6d84d11e7",
+  "picker": "codex:01a2b485-dc75-7522-acc6-20787723c6da:default",
+  "author": "claude-code:ca0e7115-114d-5659-bcc0-2510f30a3b5a:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "help/help.mbt:645:8: replace !self.args.is_empty() with true in Help::whole [m-cc60b3f0237a7a96]",
+        "why": "A manual with commands but no shared arguments could incorrectly claim that every command inherits arguments.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/help.mbt:645:8: replace !self.args.is_empty() with false in Help::whole [m-6e5c34c1d3448483]",
+        "why": "Manual validation may miss the disappearance of the explanation that shared arguments apply to every command.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/help.mbt:657:74: replace false with true in Help::whole [m-a997681abfc45041]",
+        "why": "The whole manual could repeat shared arguments under every command while retaining valid usage lines.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "help/help.mbt:718:73: replace true with false in Help::command_help [m-181fe9ae45a006d8]",
+        "why": "Standalone command help could omit shared argument descriptions while still showing those arguments in usage.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 26
+}
