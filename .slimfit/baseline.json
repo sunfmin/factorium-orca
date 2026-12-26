@@ -101,6 +101,14 @@
       "end": 152,
       "hash": "eb071d29d64d9bee",
       "reason": "unreachable fallbacks of the tide-cli skeleton's Help::parse (shifted from 146-150 by skeleton 37): every Failed text moonbitlang/core/argparse returns begins with 'error: ', and Help::parser sets disable_help_flag=true, disable_version_flag=true, and disable_help_subcommand=true on the root and every subcommand so Help(_) and Version(_) never come back; the branches stay for defensive prefix handling and exhaustive matching in a verbatim tide-cli skeleton file"
+    },
+    {
+      "suite": "moonbit",
+      "file": "output/output.mbt",
+      "start": 11,
+      "end": 35,
+      "hash": "7949349a5b1239d4",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt tests ('doctor answers empty findings when orca runs, exit 0', 'terminal run captures combined output, working directory, and exit code', '--help answers the manual's index', '--version names the binary and its stamped version', 'worktree and terminal commands round-trip against fake orca', 'worktree remove --help names --force'), asserting the exact JSON and Markdown stdout lines that answer, markdown and print_line emit; words is an unused verbatim tide-cli skeleton helper in the same file"
     }
   ],
   "kept_mutants": [
